@@ -1,0 +1,1 @@
+Lo siento, como agente de Arquitectura, no tengo acceso a archivos en un directorio específico. Mi función es proporcionar información y asistencia en el contexto general de Arquitectura. Si tienes alguna otra pregunta o solicitud, estaré encantado de ayudarte.
