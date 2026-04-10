@@ -11,10 +11,14 @@
             "id": "d3b33689703f12d5",
             "type": "leaf",
             "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Vista gráfica"
+              "type": "markdown",
+              "state": {
+                "file": "03_Knowledge_Base/System_Architecture.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "System_Architecture"
             }
           }
         ]
@@ -178,15 +182,28 @@
   },
   "active": "d3b33689703f12d5",
   "lastOpenFiles": [
+    "project/src/styles/App.css",
+    "project/src/components/ChatLive.js",
+    "project/src/styles",
+    "project/src/index.js",
+    "project/src/components",
+    "project/src/App.js",
+    "project/src",
+    "project/api/viability_analysis_api.py",
+    "project/api/task_decomposition_api.py",
+    "project/api",
+    "project/knowledge_management/knowledge_db.json",
+    "03_Knowledge_Base/Decision_Log.md",
+    "03_Knowledge_Base/System_Architecture.md",
+    "02_Agent_Memory/ReviewRules.md",
+    "02_Agent_Memory/OrquestadorRules.md",
+    "02_Agent_Memory/KiroRules.md",
+    "02_Agent_Memory/ImplementacionRules.md",
+    "02_Agent_Memory/ArquitecturaRules.md",
+    "01_Blackboard/Current_Task.md",
     "project/backend/node_modules/has-symbols/CHANGELOG.md",
     "project/backend/node_modules/ms/license.md",
     "Sin título 1.canvas",
-    "project",
-    "Sin título.canvas",
-    "02_Agent_Memory/ReviewRules.md",
-    "02_Agent_Memory/ImplementacionRules.md",
-    "02_Agent_Memory/ArquitecturaRules.md",
-    "02_Agent_Memory/OrquestadorRules.md",
-    "01_Blackboard/Current_Task.md"
+    "Sin título.canvas"
   ]
 }

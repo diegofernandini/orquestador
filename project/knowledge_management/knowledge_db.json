@@ -1,0 +1,8 @@
+{
+    "sub_task_1": [
+        {
+            "type": "machine learning",
+            "techniques": ["SVM", "Random Forest"]
+        }
+    ]
+}

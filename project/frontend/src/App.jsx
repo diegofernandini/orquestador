@@ -1,16 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
-import Blackboard from "./components/Blackboard.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
-import StatusBar from "./components/StatusBar.jsx";
-import AutomationPanel from "./components/AutomationPanel.jsx";
 import CanvasLoader from "./components/CanvasLoader.jsx";
 import "./App.css";
 
 const ROLES = [
-  { id: "orquestador", label: "Orquestador", model: "llama3", color: "#7c3aed" },
-  { id: "arquitectura", label: "Arquitecto", model: "qwen", color: "#0ea5e9" },
-  { id: "implementacion", label: "Implementador", model: "deepseek", color: "#22c55e" },
-  { id: "review", label: "Review", model: "llama3", color: "#eab308" },
+  { id: "orquestador", label: "Orquestador", model: "llama3.1", color: "#7c3aed" },
+  { id: "arquitectura", label: "Arquitecto", model: "qwen2.5:32b", color: "#0ea5e9" },
+  { id: "implementacion", label: "Implementador", model: "qwen2.5-coder", color: "#22c55e" },
+  { id: "review", label: "Review", model: "llama3.1", color: "#eab308" },
 ];
 
 export default function App() {
@@ -91,40 +88,13 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header className="header">
-        <span className="logo">⬡ ORQUESTADOR</span>
-        <nav className="roles">
-          {ROLES.map((r) => (
-            <button
-              key={r.id}
-              className={`role-btn ${activeRole.id === r.id ? "active" : ""}`}
-              style={{ "--role-color": r.color }}
-              onClick={() => setActiveRole(r)}
-            >
-              {r.label}
-              <span className="model-tag">{r.model}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="view-toggle">
-          <button className={`view-btn ${activeView === "chat" ? "active" : ""}`} onClick={() => setActiveView("chat")}>Chat</button>
-          <button className={`view-btn ${activeView === "automation" ? "active" : ""}`} onClick={() => setActiveView("automation")}>⚡ Auto</button>
-        </div>
-      </header>
-
-      <main className="main" style={{ position: 'relative' }}>
-        <Blackboard content={blackboard} />
-        {activeView === "chat" ? (
-          <ChatPanel activeRole={activeRole} onSend={sendMessage} loading={loading} />
-        ) : (
-          <AutomationPanel />
-        )}
+    <div className="app" style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh", backgroundColor: "#0f172a" }}>
+      <main className="main" style={{ position: 'relative', width: "100%", maxWidth: "800px", height: "80vh", display: "flex", flexDirection: "column" }}>
+        
+        <ChatPanel activeRole={activeRole} onSend={sendMessage} loading={loading} />
         
         {loading && <CanvasLoader message={`Generando con ${activeRole.model}...`} />}
       </main>
-
-      <StatusBar ollamaStatus={ollamaStatus} activeRole={activeRole} />
     </div>
   );
 }

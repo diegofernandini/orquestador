@@ -1,0 +1,7 @@
+{
+    "max_complexity": 5,
+    "available_resources": {
+        "cpu": 10,
+        "memory": 20
+    }
+}

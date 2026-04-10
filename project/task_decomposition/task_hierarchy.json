@@ -1,0 +1,22 @@
+[
+    {
+        "id": "root_task",
+        "name": "Root Task",
+        "sub_tasks": ["sub_task_1", "sub_task_2"]
+    },
+    {
+        "id": "sub_task_1",
+        "name": "Sub Task 1",
+        "sub_tasks": []
+    },
+    {
+        "id": "sub_task_2",
+        "name": "Sub Task 2",
+        "sub_tasks": ["sub_sub_task_1"]
+    },
+    {
+        "id": "sub_sub_task_1",
+        "name": "Sub Sub Task 1",
+        "sub_tasks": []
+    }
+]
