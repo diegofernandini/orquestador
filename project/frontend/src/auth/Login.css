@@ -1,0 +1,89 @@
+.login-screen {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  background: #0d1117;
+}
+
+.login-card {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 40px 36px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.login-logo {
+  font-size: 28px;
+  color: #7c3aed;
+  text-align: center;
+}
+
+.login-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #e6edf3;
+  text-align: center;
+  letter-spacing: 3px;
+}
+
+.login-sub {
+  font-size: 11px;
+  color: #484f58;
+  text-align: center;
+  margin-top: -8px;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-field label {
+  font-size: 11px;
+  color: #8b949e;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.login-field input {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  color: #e6edf3;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 8px 12px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.login-field input:focus { border-color: #7c3aed; }
+.login-field input::placeholder { color: #484f58; }
+
+.login-error {
+  font-size: 12px;
+  color: #ef4444;
+  text-align: center;
+}
+
+.login-btn {
+  background: #7c3aed;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px;
+  margin-top: 4px;
+  transition: opacity 0.15s;
+}
+.login-btn:hover:not(:disabled) { opacity: 0.85; }
+.login-btn:disabled { opacity: 0.4; cursor: not-allowed; }

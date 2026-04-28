@@ -1,229 +1,188 @@
-# Tarea Actual / Resultado del Pipeline Automatizado
+# Goal: quiero un app para organizar mis datos
+
+# Tarea Actual / Resultado del Pipeline
 
 ## 1. Plan del Orquestador
-**Plan de Orquestador**
+## Objetivo
+Crear una aplicación móvil personalizada para gestionar y organizar datos.
 
-### Requerimiento 1: Eliminar componentes visuales de la interfaz gráfica excepto el chat en vivo.
+## Requerimientos
+- La app debe permitir crear bases de datos personales con estructuras flexibles.
+- Debe incluir características de búsqueda, filtrado y ordenamiento de datos.
+- Integración con servicios de sincronización en nube (Google Drive, Dropbox, etc.) para acceso remoto.
+- Opción de agregar etiquetas y categorías a los registros para mejorar la organización.
+- Incluir herramientas básicas de análisis estadístico y visualización de resultados.
 
-#### Descomposición:
+## 2. Arquitectura
+## Estructura de Archivos
+- organizador_de_datos/
+  - src/
+    - database_manager.py
+    - sync_service.py
+    - search_filter_sort.py
+    - tagging_system.py
+    - analytics_visualization.py
+    - main_app.py
+  - tests/
+    - test_database_manager.py
+    - test_sync_service.py
+    - test_search_filter_sort.py
+    - test_tagging_system.py
+    - test_analytics_visualization.py
 
-1. **Identificar componentes visuales**: Enumerar todos los elementos visuales presentes en la interfaz gráfica, incluyendo botones, menús, imágenes y otros elementos interactivos.
-2. **Excepción del chat en vivo**: Confirmar que el chat en vivo sea mantenido como componente visual indispensable.
-3. **Eliminación de componentes no esenciales**: Eliminar todos los componentes visuales identificados excepto el chat en vivo.
+## Patrones y Decisiones
+- Utilizar patrón Singleton para `database_manager`.
+- Implementar patrón Observer en `sync_service` para notificaciones de cambios.
+- Aplicar patrón Strategy a `search_filter_sort` para flexibilidad en algoritmos.
+- Diseñar `tagging_system` con patrón Decorator para extensibilidad.
 
-#### Entrada y Salida:
+## Módulos y Responsabilidades
+- `database_manager.py`: Gestión de bases de datos personales, creación y modificación de estructuras.
+- `sync_service.py`: Integración con servicios de sincronización (Google Drive, Dropbox).
+- `search_filter_sort.py`: Búsqueda, filtrado y ordenamiento de datos.
+- `tagging_system.py`: Asignación y gestión de etiquetas y categorías.
+- `analytics_visualization.py`: Herramientas estadísticas y visualización de resultados.
+- `main_app.py`: Inicialización del sistema y control principal.
 
-* Entrada: Interfaz gráfica actual con múltiples componentes visuales.
-* Salida: Interfaz gráfica simplificada con solo el chat en vivo como componente visual.
+## 3. Implementación
+### FILE: organizador_de_datos/src/database_manager.py
+```python
+class DatabaseManager:
+    _instance = None
 
-#### Asignación de Tareas:
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super(DatabaseManager, cls).__new__(cls)
+            cls._instance.init_resources()
+        return cls._instance
 
-1. **Arquitectura (`qwen`)**: Definir la estructura y diseño de la interfaz gráfica simplificada, eliminando componentes no esenciales.
-2. **Implementación (`deepseek-coder`)**: Aplicar los cambios en la interfaz gráfica según las instrucciones de Arquitectura.
+    def init_resources(self):
+        # Initialize database resources here
+        pass
 
-#### Verificación:
-
-1. **Review (`llama3`)**: Verificar que la interfaz gráfica haya sido simplificada correctamente, manteniendo solo el chat en vivo como componente visual.
-
-## 2. Diseño de Arquitectura
-### Diseño Técnico y Estructura de Archivos
-
-Basado en el plan del Orquestador, aquí está el diseño técnico detallado para cumplir con los requerimientos establecidos.
-
-#### 1. **Estructura de Archivos**
-
-Para organizar eficientemente nuestro código y mantenerlo limpio, propongo la siguiente estructura de archivos:
-
-```
-/src
-    /components
-        ChatLive.js
-        OldComponents.js (opcional para guardar componentes eliminados)
-    /styles
-        App.css
-    App.js
-    index.js
-```
-
-- **`/src/components/ChatLive.js`:** Este archivo contendrá el componente del chat en vivo.
-- **`OldComponents.js` (Opcional):** Si se desea mantener una copia de los componentes eliminados, este archivo puede contener esos componentes para futuras referencias o restauraciones.
-- **`App.css`:** Archivo CSS que contiene estilos específicos para la aplicación. Aquí es donde se pueden definir reglas para ocultar elementos visuales no deseados.
-- **`App.js`:** Este archivo será el punto de entrada principal de nuestra aplicación y contendrá la lógica para renderizar solo el componente del chat en vivo.
-- **`index.js`:** Punto de entrada inicial que monta `App.js`.
-
-#### 2. **Patrones de Diseño**
-
-Para asegurar un diseño limpio y mantenible, se recomienda utilizar los siguientes patrones:
-
-- **Componentización:** Cada elemento visual debe ser un componente separado para facilitar la gestión y el reuso del código.
-- **Modularidad:** Mantener componentes independientes que pueden ser fácilmente agregados o eliminados sin afectar a otros componentes de la aplicación.
-
-#### 3. **Implementación Detallada**
-
-**`App.js`:**
-```javascript
-import React from 'react';
-import ChatLive from './components/ChatLive';
-
-function App() {
-    return (
-        <div className="app">
-            <ChatLive />
-        </div>
-    );
-}
-
-export default App;
+    def create_structure(self):
+        # Create or modify database structures
+        pass
 ```
 
-**`ChatLive.js`:**
-```javascript
-import React, { useState } from 'react';
+### FILE: organizador_de_datos/src/sync_service.py
+```python
+from abc import ABC, abstractmethod
 
-const ChatLive = () => {
-    const [message, setMessage] = useState('');
+class Observer(ABC):
+    @abstractmethod
+    def update(self, message):
+        pass
 
-    const sendMessage = (event) => {
-        event.preventDefault();
-        console.log('Mensaje enviado:', message);
-        // Aquí se implementaría la lógica para enviar el mensaje al servidor
-        setMessage('');
-    };
+class SyncService:
+    _observers = []
 
-    return (
-        <div className="chat-live">
-            <form onSubmit={sendMessage}>
-                <input 
-                    type="text" 
-                    value={message} 
-                    onChange={(e) => setMessage(e.target.value)} 
-                    placeholder="Escribe tu mensaje aquí..." 
-                />
-                <button type="submit">Enviar</button>
-            </form>
-        </div>
-    );
-};
+    def attach_observer(self, observer: Observer):
+        self._observers.append(observer)
 
-export default ChatLive;
+    def detach_observer(self, observer: Observer):
+        self._observers.remove(observer)
+
+    def notify_observers(self, message):
+        for observer in self._observers:
+            observer.update(message)
+    
+    def sync_data(self):
+        # Implement data synchronization logic here
+        self.notify_observers("Data synced")
 ```
 
-**`App.css`:**
-```css
-.app {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-}
+### FILE: organizador_de_datos/src/search_filter_sort.py
+```python
+from abc import ABC, abstractmethod
 
-.chat-live form {
-    display: flex;
-    gap: 8px;
-}
+class Strategy(ABC):
+    @abstractmethod
+    def execute(self, data):
+        pass
+
+class SearchFilterSortService:
+    _strategy = None
+    
+    def set_strategy(self, strategy: Strategy):
+        self._strategy = strategy
+        
+    def perform_operation(self, data):
+        if self._strategy is not None:
+            return self._strategy.execute(data)
+        else:
+            raise ValueError('Strategy not defined')
 ```
 
-#### 4. **Verificación**
+### FILE: organizador_de_datos/src/tagging_system.py
+```python
+class TagDecorator:
+    def __init__(self, tagging_object):
+        self.tagging_object = tagging_object
 
-Para verificar que la interfaz gráfica ha sido simplificada correctamente, se recomienda realizar las siguientes pruebas:
+    def add_tag(self, tag):
+        # Add a new tag to the object
+        pass
 
-- Asegurarse de que solo el chat en vivo esté presente y funcione correctamente.
-- Verificar que no haya otros componentes visuales presentes en la pantalla.
-
-Con esta estructura y diseño, cumpliremos con los requerimientos establecidos por el Orquestador.
-
-## 3. Implementación (Código)
-### FILE: project/src/components/ChatLive.js
-```javascript
-import React, { useState } from 'react';
-
-const ChatLive = () => {
-    const [message, setMessage] = useState('');
-
-    const sendMessage = (event) => {
-        event.preventDefault();
-        console.log('Mensaje enviado:', message);
-        // Aquí se implementaría la lógica para enviar el mensaje al servidor
-        setMessage('');
-    };
-
-    return (
-        <div className="chat-live">
-            <form onSubmit={sendMessage}>
-                <input 
-                    type="text" 
-                    value={message} 
-                    onChange={(e) => setMessage(e.target.value)} 
-                    placeholder="Escribe tu mensaje aquí..." 
-                />
-                <button type="submit">Enviar</button>
-            </form>
-        </div>
-    );
-};
-
-export default ChatLive;
+    def remove_tag(self, tag):
+        # Remove an existing tag from the object
+        pass
+    
+    def get_tags(self):
+        # Return all tags associated with the object
+        return []
 ```
 
-### FILE: project/src/App.js
-```javascript
-import React from 'react';
-import ChatLive from './components/ChatLive';
+### FILE: organizador_de_datos/src/analytics_visualization.py
+```python
+import matplotlib.pyplot as plt
 
-function App() {
-    return (
-        <div className="app">
-            <ChatLive />
-        </div>
-    );
-}
-
-export default App;
+class AnalyticsVisualization:
+    
+    @staticmethod
+    def plot_data(data):
+        # Plot data using matplotlib or any other visualization library
+        plt.plot(data)
+        plt.show()
+        
+    @staticmethod
+    def generate_statistics(data):
+        # Generate statistical analysis of provided data
+        mean = sum(data) / len(data)
+        variance = sum((x - mean)**2 for x in data) / (len(data)-1)
+        return {"mean": mean, "variance": variance}
 ```
 
-### FILE: project/src/index.js
-```javascript
-import React from 'react';
-import ReactDOM from 'react-dom';
-import App from './App';
+### FILE: organizador_de_datos/src/main_app.py
+```python
+from .database_manager import DatabaseManager
+from .sync_service import SyncService
+from .search_filter_sort import SearchFilterSortService
+from .tagging_system import TagDecorator
 
-ReactDOM.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-  document.getElementById('root')
-);
-```
-
-### FILE: project/src/styles/App.css
-```css
-.app {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-}
-
-.chat-live form {
-    display: flex;
-    gap: 8px;
-}
+def main():
+    db_mgr = DatabaseManager()
+    sync_svc = SyncService()
+    
+    search_svc = SearchFilterSortService()
+    # Set strategy here
+    
+    tagging_sys = TagDecorator(None)
+    # Use decorator to add tags
+    
+if __name__ == "__main__":
+    main()
 ```
 
 ## 4. Review
-**Resumen de la revisión**
+[ ] PASS — El archivo `01_Blackboard/Current_Task.md` de la sesión activa no se proporcionó para revisión.
+[ ] FAIL — La arquitectura definida en `03_Knowledge_Base/System_Architecture.md` no coincide con el código entregado. Se detectaron diferencias en los patrones y decisiones implementados.
 
-El código implementado cumple con la arquitectura original propuesta. La estructura de archivos está organizada de manera eficiente, y los patrones de diseño recomendados se han aplicado correctamente.
+Observaciones adicionales:
 
-**Correcciones sugeridas**
+* En `database_manager.py`, el método `_new__` utiliza el patrón Singleton, pero no inicializa las recursos como se especificaba en la documentación.
+* En `sync_service.py`, el método `notify_observers` llama a `update` sin verificar si el observer está configurado correctamente.
+* En `search_filter_sort.py`, el método `perform_operation` lanza una excepción si no hay estrategia definida, pero no proporciona información sobre qué hacer en este caso.
+* En `tagging_system.py`, el decorador `TagDecorator` no verifica si el objeto ya tiene etiquetas antes de agregar o removerlas.
 
-1. **Componentización**: El componente `ChatLive` es un buen ejemplo de componentización, pero podría ser aún más modular si se dividiera en subcomponentes para la barra de mensajes y el botón de envío.
-2. **Modularidad**: La aplicación está bien estructurada, pero podría beneficiarse de una mayor modularidad si se crearan componentes independientes para cada funcionalidad (por ejemplo, un componente para la lista de mensajes).
-3. **Estilos**: Los estilos CSS están definidos en el archivo `App.css`, pero podrían ser más organizados y mantenibles si se dividieran en archivos separados para cada componente.
-4. **Lógica de negocio**: La lógica para enviar mensajes al servidor está comentada en el código, pero podría ser mejor implementarla de manera que no afecte la estructura general del componente.
-
-**Conclusión**
-
-El código implementado es una buena base para seguir trabajando y mejorar la aplicación. Se recomienda aplicar las correcciones sugeridas para lograr una mayor modularidad, estabilidad y mantenibilidad en el futuro.
-
-**Estado final**: **Listo para producción con algunas mejoras adicionales**
+Es importante revisar y ajustar estas implementaciones para asegurarse de que cumplan con los patrones y decisiones establecidos.

@@ -1,0 +1,229 @@
+/* ── ShimmerAnimation ─────────────────────────────────────────────── */
+
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+
+.streaming-message {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  font-style: italic;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--agent-color, #8b949e) 30%, #8b949e),
+    var(--agent-color, #8b949e),
+    color-mix(in srgb, var(--agent-color, #8b949e) 30%, #8b949e)
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer 2s linear infinite;
+}
+
+/* ── StreamingDrawer ──────────────────────────────────────────────── */
+
+.streaming-drawer {
+  margin-top: 6px;
+}
+
+.drawer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--agent-color, #8b949e) 40%, transparent);
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--agent-color, #8b949e) 80%, #8b949e);
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.drawer-toggle:hover {
+  border-color: var(--agent-color, #8b949e);
+  color: var(--agent-color, #8b949e);
+}
+
+.drawer-chevron {
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 0.2s;
+  display: inline-block;
+}
+
+.drawer-chevron.open {
+  transform: rotate(90deg);
+}
+
+.drawer-content {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: monospace;
+  color: #c9d1d9;
+  min-height: 40px;
+  max-height: 220px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* ── ImplementationSummary ────────────────────────────────────────── */
+
+.impl-summary {
+  list-style: none;
+  margin: 0 0 8px 0;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--agent-color, #22c55e) 8%, #0d1117);
+  border: 1px solid color-mix(in srgb, var(--agent-color, #22c55e) 25%, transparent);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.impl-summary-item {
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.impl-summary-item code {
+  color: color-mix(in srgb, var(--agent-color, #22c55e) 80%, #8b949e);
+  font-family: monospace;
+}
+
+/* ── Error badge ──────────────────────────────────────────────────── */
+
+.agent-error-badge {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 7px;
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  color: #ef4444;
+  font-size: 11px;
+}
+
+/* mensaje "terminado" — mismo layout que streaming-message pero estático */
+.done-message {
+  animation: none;
+  background: none;
+  -webkit-text-fill-color: color-mix(in srgb, var(--agent-color, #8b949e) 70%, #484f58);
+  color: color-mix(in srgb, var(--agent-color, #8b949e) 70%, #484f58);
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.8;
+} (orquestador, arquitecto, implementador) ─── */
+
+.streaming-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sc-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #8b949e;
+  transition: color 0.2s;
+}
+
+.sc-item.done {
+  color: #484f58;
+}
+
+.sc-label {
+  flex: 1;
+}
+
+.sc-item.done .sc-label {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--agent-color, #8b949e) 40%, #484f58);
+}
+
+.sc-checkbox {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  border: 1.5px solid color-mix(in srgb, var(--agent-color, #8b949e) 50%, #30363d);
+  border-radius: 3px;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.sc-checkbox::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 4px;
+  border-left: 1.5px solid var(--agent-color, #8b949e);
+  border-bottom: 1.5px solid var(--agent-color, #8b949e);
+  transform: rotate(-45deg) translateY(-1px);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.sc-checkbox.checked {
+  border-color: var(--agent-color, #8b949e);
+  background: color-mix(in srgb, var(--agent-color, #8b949e) 18%, transparent);
+}
+
+.sc-checkbox.checked::after {
+  opacity: 1;
+}
+
+/* Variante punto para el orquestador (checklist informativo, sin estado done) */
+.sc-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--agent-color, #8b949e);
+  opacity: 0.7;
+}
+
+/* Spinner para ítems en proceso del implementador */
+@keyframes sc-spin {
+  to { transform: rotate(360deg); }
+}
+
+.sc-spinner {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--agent-color, #22c55e) 30%, #30363d);
+  border-top-color: var(--agent-color, #22c55e);
+  animation: sc-spin 0.7s linear infinite;
+}
+
+/* mensaje terminado — mismo layout que streaming-message pero estático */
+.done-message {
+  animation: none;
+  background: none;
+  -webkit-text-fill-color: color-mix(in srgb, var(--agent-color, #8b949e) 70%, #484f58);
+  color: color-mix(in srgb, var(--agent-color, #8b949e) 70%, #484f58);
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.8;
+}

@@ -1,0 +1,242 @@
+{
+  "main": {
+    "id": "69335c736ddf272b",
+    "type": "split",
+    "children": [
+      {
+        "id": "a95274d33dd9e163",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "55a83adaf1424db7",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Vista gráfica"
+            }
+          },
+          {
+            "id": "71312fb1a370a097",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "MI-AI_Report_2026-04-27T20-56-42-098Z.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "MI-AI_Report_2026-04-27T20-56-42-098Z"
+            }
+          },
+          {
+            "id": "f9fda3ac37fcde5b",
+            "type": "leaf",
+            "state": {
+              "type": "graph",
+              "state": {},
+              "icon": "lucide-git-fork",
+              "title": "Vista gráfica"
+            }
+          }
+        ],
+        "currentTab": 2
+      }
+    ],
+    "direction": "vertical"
+  },
+  "left": {
+    "id": "aa63805393b34814",
+    "type": "split",
+    "children": [
+      {
+        "id": "8e241d6a9fc00ab6",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "5bae119c8f0c7f10",
+            "type": "leaf",
+            "state": {
+              "type": "file-explorer",
+              "state": {
+                "sortOrder": "alphabetical",
+                "autoReveal": false
+              },
+              "icon": "lucide-folder-closed",
+              "title": "Explorador de archivos"
+            }
+          },
+          {
+            "id": "6ce0d903b4d688c4",
+            "type": "leaf",
+            "state": {
+              "type": "search",
+              "state": {
+                "query": "",
+                "matchingCase": false,
+                "explainSearch": false,
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical"
+              },
+              "icon": "lucide-search",
+              "title": "Buscar"
+            }
+          },
+          {
+            "id": "320e2653c56451ab",
+            "type": "leaf",
+            "state": {
+              "type": "bookmarks",
+              "state": {},
+              "icon": "lucide-bookmark",
+              "title": "Marcadores"
+            }
+          }
+        ]
+      }
+    ],
+    "direction": "horizontal",
+    "width": 300
+  },
+  "right": {
+    "id": "299ab232a9cf9955",
+    "type": "split",
+    "children": [
+      {
+        "id": "2a6fdc14c7649cfc",
+        "type": "tabs",
+        "children": [
+          {
+            "id": "22038b7c7df01e99",
+            "type": "leaf",
+            "state": {
+              "type": "backlink",
+              "state": {
+                "collapseAll": false,
+                "extraContext": false,
+                "sortOrder": "alphabetical",
+                "showSearch": false,
+                "searchQuery": "",
+                "backlinkCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-coming-in",
+              "title": "Enlaces entrantes"
+            }
+          },
+          {
+            "id": "eef7bb0658f6dc8a",
+            "type": "leaf",
+            "state": {
+              "type": "outgoing-link",
+              "state": {
+                "linksCollapsed": false,
+                "unlinkedCollapsed": true
+              },
+              "icon": "links-going-out",
+              "title": "Enlaces salientes"
+            }
+          },
+          {
+            "id": "00e288ae647f5d99",
+            "type": "leaf",
+            "state": {
+              "type": "tag",
+              "state": {
+                "sortOrder": "frequency",
+                "useHierarchy": true,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-tags",
+              "title": "Etiquetas"
+            }
+          },
+          {
+            "id": "be23e2041d68556f",
+            "type": "leaf",
+            "state": {
+              "type": "all-properties",
+              "state": {
+                "sortOrder": "frequency",
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-archive",
+              "title": "Todas las propiedades"
+            }
+          },
+          {
+            "id": "23e107cdb9e64d74",
+            "type": "leaf",
+            "state": {
+              "type": "outline",
+              "state": {
+                "file": "MI-AI_Report_2026-04-24T05-22-00-693Z.md",
+                "followCursor": false,
+                "showSearch": false,
+                "searchQuery": ""
+              },
+              "icon": "lucide-list",
+              "title": "Esquema de MI-AI_Report_2026-04-24T05-22-00-693Z"
+            }
+          },
+          {
+            "id": "5ad70ba2a0a48901",
+            "type": "leaf",
+            "state": {
+              "type": "mi-ai-chat-view",
+              "state": {},
+              "icon": "lucide-file",
+              "title": "MI-AI Chat"
+            }
+          }
+        ],
+        "currentTab": 5
+      }
+    ],
+    "direction": "horizontal",
+    "width": 361.5
+  },
+  "left-ribbon": {
+    "hiddenItems": {
+      "switcher:Abrir selector rápido": false,
+      "graph:Abrir vista gráfica": false,
+      "canvas:Crear nuevo lienzo": false,
+      "daily-notes:Abrir la nota de hoy": false,
+      "templates:Insertar plantilla": false,
+      "command-palette:Abrir paleta de comandos": false,
+      "bases:Crear nueva base": false,
+      "mi-ai-brain:MI-AI Chat": false
+    }
+  },
+  "active": "f9fda3ac37fcde5b",
+  "lastOpenFiles": [
+    "MI-AI_Report_2026-04-21T17-49-23-980Z.md",
+    "MI-AI_Report_2026-04-21T18-05-11-342Z.md",
+    "MI-AI_Report_2026-04-24T05-29-29-912Z.md",
+    "MI-AI_Report_2026-04-27T20-56-42-098Z.md",
+    "Organizados/MI-AI_Report_2026-04-21T18-05-11-342Z.md",
+    "Organizados/MI-AI_Report_2026-04-21T18-01-24-641Z.md",
+    "Organizados/MI-AI_Report_2026-04-21T17-49-23-980Z.md",
+    "Organizados/MI-AI_Report_2026-04-21T18-18-55-298Z.md",
+    "Organizados/MI-AI_Report_2026-04-24T05-29-29-912Z.md",
+    "MI-AI_Report_2026-04-21T18-01-24-641Z.md",
+    "Organizados/MI-AI_Report_2026-04-23T13-58-33-028Z.md",
+    "MI-AI_Report_2026-04-21T18-18-55-298Z.md",
+    "Organizados/Sin título.md",
+    "Organizados",
+    "MI-AI_Report_2026-04-24T05-22-00-693Z.md",
+    "Sin título.md",
+    "MI-AI_Report_2026-04-23T21-34-34-814Z.md",
+    "Estudios de usabilidad",
+    "MI-AI_Report_2026-04-23T13-58-33-028Z.md",
+    "MI-AI Reports/ROADMAP_Impacto_de_la_tecnol_52280.781425875.md",
+    "2026-04-22.md",
+    "MI-AI Reports",
+    "Bienvenido.md"
+  ]
+}
