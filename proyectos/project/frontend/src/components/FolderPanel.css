@@ -1,0 +1,11 @@
+.folder-panel button {
+  background-color: #28a745; /* Verde */
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  cursor: pointer;
+}
+
+.folder-panel button:hover {
+  background-color: #218838;
+}

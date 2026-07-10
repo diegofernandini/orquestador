@@ -21767,7 +21767,24 @@ var ChatView = class extends import_obsidian.ItemView {
 };
 var MarkdownContent = ({ content, app }) => {
   const containerRef = React.useRef(null);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: containerRef, className: "markdown-rendered-message" });
+  React.useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.empty();
+      const cleanContent = content.replace("<!-- RESULT_LOADED -->", "");
+      import_obsidian.MarkdownRenderer.renderMarkdown(
+        cleanContent,
+        containerRef.current,
+        "",
+        null
+      );
+    }
+  }, [content]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: containerRef, className: "markdown-rendered-message", style: {
+    fontSize: "14px",
+    lineHeight: "1.5",
+    width: "100%",
+    display: "block"
+  } });
 };
 var ChatComponent = ({ app, settings }) => {
   const [messages, setMessages] = React.useState([]);
@@ -21776,7 +21793,33 @@ var ChatComponent = ({ app, settings }) => {
   const [currentAgent, setCurrentAgent] = React.useState("Detective / Agente Extractor");
   const [currentMode, setCurrentMode] = React.useState("local");
   const [autoScroll, setAutoScroll] = React.useState(true);
+  const [chatHistory, setChatHistory] = React.useState([]);
+  const [showHistory, setShowHistory] = React.useState(false);
+  const [activeSessionId, setActiveSessionId] = React.useState(null);
+  const [saveState, setSaveState] = React.useState("idle");
+  const savedBadgeTimerRef = React.useRef(null);
   const scrollRef = React.useRef(null);
+  const HISTORY_STORAGE_KEY = "mi-ai-chat-history";
+  const HISTORY_MAX_ITEMS = 20;
+  React.useEffect(() => {
+    try {
+      const rawHistory = localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (!rawHistory) return;
+      const parsed = JSON.parse(rawHistory);
+      if (Array.isArray(parsed)) {
+        setChatHistory(parsed);
+      }
+    } catch (error) {
+      console.error("No se pudo cargar el historial del chat", error);
+    }
+  }, []);
+  React.useEffect(() => {
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(chatHistory));
+    } catch (error) {
+      console.error("No se pudo guardar el historial del chat", error);
+    }
+  }, [chatHistory]);
   const handleScroll = (e) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
     const isAtBottom = scrollHeight - scrollTop - clientHeight < 50;
@@ -21798,7 +21841,7 @@ var ChatComponent = ({ app, settings }) => {
     const assistantMsg = {
       role: "assistant",
       content: "",
-      agent: originalInput.startsWith("/organize") ? "\u{1F3D7}\uFE0F Arquitecto de B\xF3veda" : originalInput.startsWith("/roadmap ") ? "\u{1F5FA}\uFE0F Roadmap Blueprint" : originalInput.startsWith("/synergy ") ? "\u{1F52E} Sinergia Blueprint" : currentAgent
+      agent: originalInput.startsWith("/organize") ? "\u{1F3D7}\uFE0F Arquitecto de B\xF3veda" : originalInput.startsWith("/roadmap ") ? "\u{1F5FA}\uFE0F Roadmap Blueprint" : originalInput.startsWith("/synergy ") ? "\u{1F52E} Sinergia Blueprint" : originalInput.startsWith("/explore ") ? "\u{1F4DA} Exploraci\xF3n literaria" : currentAgent
     };
     setMessages((prev) => [...prev, assistantMsg]);
     try {
@@ -21807,7 +21850,7 @@ var ChatComponent = ({ app, settings }) => {
       if (activeFile instanceof import_obsidian.TFile) {
         noteContent = await app.vault.read(activeFile);
       }
-      let endpoint = `http://localhost:${settings.serverPort}/chat`;
+      let endpoint = `http://127.0.0.1:${settings.serverPort}/chat`;
       let body = {
         message: originalInput,
         vault_path: app.vault.adapter.getBasePath(),
@@ -21816,20 +21859,30 @@ var ChatComponent = ({ app, settings }) => {
         mode: currentMode
       };
       if (originalInput.startsWith("/roadmap ")) {
-        endpoint = `http://localhost:${settings.serverPort}/blueprint/roadmap`;
-        body.message = originalInput.replace("/roadmap ", "");
+        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/roadmap`;
+        body.message = originalInput.replace("/roadmap ", "").replace(/[\[\]]/g, "");
       } else if (originalInput.startsWith("/synergy ")) {
-        endpoint = `http://localhost:${settings.serverPort}/blueprint/synergy`;
-        const topics = originalInput.replace("/synergy ", "").split(",").map((s) => s.trim());
+        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/synergy`;
+        const cleanInput = originalInput.replace("/synergy ", "").replace(/[\[\]]/g, "");
+        const topics = cleanInput.split(",").map((s) => s.trim());
+        body = { topics, vault_path: app.vault.adapter.getBasePath() };
+      } else if (originalInput.startsWith("/explore ")) {
+        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/explore`;
+        const cleanInput = originalInput.replace("/explore ", "").replace(/[\[\]]/g, "");
+        const topics = cleanInput.split(",").map((s) => s.trim());
         body = { topics, vault_path: app.vault.adapter.getBasePath() };
       } else if (originalInput === "/organize") {
-        endpoint = `http://localhost:${settings.serverPort}/blueprint/organize`;
+        endpoint = `http://127.0.0.1:${settings.serverPort}/blueprint/organize`;
       }
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
+      if (!response.ok) {
+        setMessages((prev) => [...prev, { role: "system", content: `Error: ${response.status} - ${response.statusText}` }]);
+        return;
+      }
       if (!response.body) return;
       let fullContent = "";
       const reader = (_a = response.body) == null ? void 0 : _a.getReader();
@@ -21839,10 +21892,17 @@ var ChatComponent = ({ app, settings }) => {
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+          if (done) {
+            buffer += decoder.decode();
+            if (buffer.trim()) {
+              buffer += "\n\n";
+            }
+          }
+          if (!done) {
+            buffer += decoder.decode(value, { stream: true });
+          }
           const lines = buffer.split("\n");
-          buffer = lines.pop() || "";
+          buffer = done ? "" : lines.pop() || "";
           for (let rawLine of lines) {
             rawLine = rawLine.replace(/\r$/, "");
             if (rawLine.startsWith("data:")) {
@@ -21860,34 +21920,37 @@ var ChatComponent = ({ app, settings }) => {
                     if (newMsgs.length > 0) {
                       const lastMsg = newMsgs[newMsgs.length - 1];
                       if (!lastMsg.content.includes("<!-- RESULT_LOADED -->")) {
-                        const newContent = (lastMsg.content ? lastMsg.content + "\n" : "") + `> ${logText}`;
+                        const newContent = (lastMsg.content ? lastMsg.content + "\n" : "") + `> ${logText.trim()}`;
                         newMsgs[newMsgs.length - 1] = { ...lastMsg, content: newContent };
                       }
                     }
                     return newMsgs;
                   });
                 } else if (eventString.startsWith("RESULT: ")) {
-                  fullContent = eventString.slice(8);
+                  const resText = eventString.slice(8);
                   setMessages((prev) => {
                     const newMsgs = [...prev];
                     if (newMsgs.length > 0) {
                       const lastMsg = newMsgs[newMsgs.length - 1];
-                      newMsgs[newMsgs.length - 1] = { ...lastMsg, content: fullContent };
+                      newMsgs[newMsgs.length - 1] = { ...lastMsg, content: resText + "<!-- RESULT_LOADED -->" };
                     }
                     return newMsgs;
                   });
-                } else if (eventString.startsWith("TRANSCRIPT: ")) {
-                } else {
-                  fullContent += eventString;
+                } else if (!eventString.startsWith("TRANSCRIPT: ")) {
                   setMessages((prev) => {
                     const newMsgs = [...prev];
-                    if (newMsgs.length > 0) newMsgs[newMsgs.length - 1].content = fullContent;
+                    if (newMsgs.length > 0) {
+                      const lastMsg = newMsgs[newMsgs.length - 1];
+                      const newContent = lastMsg.content + eventString;
+                      newMsgs[newMsgs.length - 1] = { ...lastMsg, content: newContent };
+                    }
                     return newMsgs;
                   });
                 }
               }
             }
           }
+          if (done) break;
         }
       }
     } catch (err) {
@@ -21904,11 +21967,64 @@ var ChatComponent = ({ app, settings }) => {
     if (isLoading) return;
     setMessages([]);
     setInput("");
+    setShowHistory(false);
+    setActiveSessionId(null);
   };
+  const buildSessionTitle = (sessionMessages) => {
+    const firstUserMessage = sessionMessages.find((m) => m.role === "user");
+    if (!(firstUserMessage == null ? void 0 : firstUserMessage.content)) return "Conversaci\xF3n sin t\xEDtulo";
+    const compact = firstUserMessage.content.trim().replace(/\s+/g, " ");
+    return compact.length > 48 ? `${compact.slice(0, 48)}...` : compact;
+  };
+  const saveChatToHistory = (sessionMessages, sessionId) => {
+    if (sessionMessages.length === 0) return;
+    setSaveState("saving");
+    const clonedMessages = sessionMessages.map((m) => ({ ...m }));
+    const resolvedSessionId = sessionId != null ? sessionId : `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const session = {
+      id: resolvedSessionId,
+      title: buildSessionTitle(clonedMessages),
+      createdAt: Date.now(),
+      messages: clonedMessages
+    };
+    setChatHistory((prev) => {
+      const withoutCurrent = prev.filter((item) => item.id !== resolvedSessionId);
+      return [session, ...withoutCurrent].slice(0, HISTORY_MAX_ITEMS);
+    });
+    setActiveSessionId(resolvedSessionId);
+    setSaveState("saved");
+    if (savedBadgeTimerRef.current) {
+      window.clearTimeout(savedBadgeTimerRef.current);
+    }
+    savedBadgeTimerRef.current = window.setTimeout(() => setSaveState("idle"), 1400);
+  };
+  const loadSession = (session) => {
+    if (isLoading) return;
+    setMessages(session.messages.map((m) => ({ ...m })));
+    setInput("");
+    setShowHistory(false);
+    setActiveSessionId(session.id);
+  };
+  React.useEffect(() => {
+    if (messages.length === 0) return;
+    setSaveState("saving");
+    const autosaveTimer = window.setTimeout(() => {
+      saveChatToHistory(messages, activeSessionId != null ? activeSessionId : void 0);
+    }, 400);
+    return () => window.clearTimeout(autosaveTimer);
+  }, [messages, activeSessionId]);
+  React.useEffect(() => {
+    return () => {
+      if (savedBadgeTimerRef.current) {
+        window.clearTimeout(savedBadgeTimerRef.current);
+      }
+    };
+  }, []);
   const handleSaveToNote = async (content) => {
+    const cleanContent = content.replace("<!-- RESULT_LOADED -->", "");
     const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-");
     const fileName = `MI-AI_Report_${timestamp}.md`;
-    await app.vault.create(fileName, content);
+    await app.vault.create(fileName, cleanContent);
     app.workspace.openLinkText(fileName, "", true);
   };
   const handleSyncSharePoint = async () => {
@@ -22028,42 +22144,153 @@ var ChatComponent = ({ app, settings }) => {
         gap: "6px",
         padding: "0 4px"
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px", position: "relative" }, children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { fontSize: "0.8em", fontWeight: "bold", color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }, children: "MI-AI Intelligence" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-            "button",
-            {
-              onClick: handleNewChat,
-              title: "Nueva conversaci\xF3n",
-              className: "mod-subtle",
-              style: {
-                background: "var(--background-modifier-border)",
-                border: "1px solid var(--background-modifier-border)",
-                cursor: "pointer",
-                fontSize: "0.85em",
-                padding: "4px 10px",
-                borderRadius: "4px",
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-                color: "var(--text-normal)",
-                fontWeight: "500",
-                boxShadow: "none",
-                transition: "all 0.2s ease"
-              },
-              onMouseOver: (e) => {
-                e.currentTarget.style.background = "rgba(123, 97, 255, 0.15)";
-                e.currentTarget.style.borderColor = "rgba(123, 97, 255, 0.3)";
-                e.currentTarget.style.boxShadow = "0 1px 4px rgba(0,0,0,0.1)";
-              },
-              onMouseOut: (e) => {
-                e.currentTarget.style.background = "var(--background-modifier-border)";
-                e.currentTarget.style.borderColor = "var(--background-modifier-border)";
-                e.currentTarget.style.boxShadow = "none";
-              },
-              children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "+ Nuevo" })
-            }
-          )
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", alignItems: "center", gap: "6px", position: "relative" }, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "span",
+              {
+                style: {
+                  fontSize: "0.72em",
+                  color: saveState === "saved" ? "var(--text-accent)" : "var(--text-muted)",
+                  opacity: saveState === "idle" ? 0 : 1,
+                  transition: "opacity 0.2s ease, color 0.2s ease",
+                  minWidth: "54px",
+                  textAlign: "right",
+                  letterSpacing: "0.01em"
+                },
+                children: saveState === "saving" ? "Saving..." : saveState === "saved" ? "Saved" : ""
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "button",
+              {
+                onClick: () => {
+                  if (!showHistory && messages.length > 0) {
+                    saveChatToHistory(messages, activeSessionId != null ? activeSessionId : void 0);
+                  }
+                  setShowHistory((prev) => !prev);
+                },
+                title: "Mostrar historial del chat",
+                className: "mod-subtle",
+                style: {
+                  background: "var(--background-modifier-border)",
+                  border: "1px solid var(--background-modifier-border)",
+                  cursor: "pointer",
+                  fontSize: "0.85em",
+                  width: "28px",
+                  height: "28px",
+                  borderRadius: "4px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "var(--text-normal)",
+                  boxShadow: showHistory ? "0 1px 4px rgba(123, 97, 255, 0.25)" : "none",
+                  transition: "all 0.2s ease"
+                },
+                onMouseOver: (e) => {
+                  e.currentTarget.style.background = "rgba(123, 97, 255, 0.15)";
+                  e.currentTarget.style.borderColor = "rgba(123, 97, 255, 0.3)";
+                  e.currentTarget.style.boxShadow = "0 1px 4px rgba(0,0,0,0.1)";
+                },
+                onMouseOut: (e) => {
+                  e.currentTarget.style.background = "var(--background-modifier-border)";
+                  e.currentTarget.style.borderColor = "var(--background-modifier-border)";
+                  e.currentTarget.style.boxShadow = showHistory ? "0 1px 4px rgba(123, 97, 255, 0.25)" : "none";
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { width: "15", height: "15", viewBox: "0 0 24 24", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+                  "path",
+                  {
+                    d: "M12 2a10 10 0 1 0 10 10A10.012 10.012 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8.009 8.009 0 0 1-8 8zm1-12h-2v5.414l3.293 3.293 1.414-1.414L13 12.586z",
+                    fill: "currentColor"
+                  }
+                ) })
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "button",
+              {
+                onClick: handleNewChat,
+                title: "Nueva conversaci\xF3n",
+                className: "mod-subtle",
+                style: {
+                  background: "var(--background-modifier-border)",
+                  border: "1px solid var(--background-modifier-border)",
+                  cursor: "pointer",
+                  fontSize: "0.85em",
+                  padding: "4px 10px",
+                  borderRadius: "4px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  color: "var(--text-normal)",
+                  fontWeight: "500",
+                  boxShadow: "none",
+                  transition: "all 0.2s ease"
+                },
+                onMouseOver: (e) => {
+                  e.currentTarget.style.background = "rgba(123, 97, 255, 0.15)";
+                  e.currentTarget.style.borderColor = "rgba(123, 97, 255, 0.3)";
+                  e.currentTarget.style.boxShadow = "0 1px 4px rgba(0,0,0,0.1)";
+                },
+                onMouseOut: (e) => {
+                  e.currentTarget.style.background = "var(--background-modifier-border)";
+                  e.currentTarget.style.borderColor = "var(--background-modifier-border)";
+                  e.currentTarget.style.boxShadow = "none";
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "+ Nuevo" })
+              }
+            ),
+            showHistory && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "div",
+              {
+                style: {
+                  position: "absolute",
+                  top: "34px",
+                  right: 0,
+                  zIndex: 20,
+                  width: "280px",
+                  maxHeight: "280px",
+                  overflowY: "auto",
+                  background: "var(--background-primary-alt)",
+                  border: "1px solid var(--background-modifier-border)",
+                  borderRadius: "6px",
+                  boxShadow: "0 6px 18px rgba(0, 0, 0, 0.25)",
+                  padding: "6px"
+                },
+                children: chatHistory.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { color: "var(--text-muted)", fontSize: "0.8em", padding: "8px" }, children: "Aun no hay conversaciones guardadas." }) : chatHistory.map((session) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+                  "button",
+                  {
+                    onClick: () => loadSession(session),
+                    style: {
+                      width: "100%",
+                      textAlign: "left",
+                      border: "1px solid transparent",
+                      background: "transparent",
+                      color: "var(--text-normal)",
+                      borderRadius: "4px",
+                      padding: "8px",
+                      cursor: "pointer",
+                      marginBottom: "4px"
+                    },
+                    onMouseOver: (e) => {
+                      e.currentTarget.style.background = "rgba(123, 97, 255, 0.12)";
+                      e.currentTarget.style.borderColor = "rgba(123, 97, 255, 0.2)";
+                    },
+                    onMouseOut: (e) => {
+                      e.currentTarget.style.background = "transparent";
+                      e.currentTarget.style.borderColor = "transparent";
+                    },
+                    children: [
+                      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontSize: "0.82em", fontWeight: 500, marginBottom: "2px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, children: session.title }),
+                      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { style: { fontSize: "0.72em", color: "var(--text-muted)" }, children: new Date(session.createdAt).toLocaleString() })
+                    ]
+                  },
+                  session.id
+                ))
+              }
+            )
+          ] })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { display: "flex", flexDirection: "column", gap: "4px" }, children: [
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
@@ -22087,7 +22314,7 @@ var ChatComponent = ({ app, settings }) => {
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "local", children: "Modo Local (Vault)" }),
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "web", children: "Modo Web (Scraper)" }),
                 /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "hybrid", children: "Modo H\xEDbrido (Pro)" }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "blueprint", children: "Blueprints (Commands)" })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { value: "blueprint", children: "Blueprints (/roadmap, /synergy, /explore, /organize)" })
               ]
             }
           ),
@@ -22118,6 +22345,26 @@ var ChatComponent = ({ app, settings }) => {
           )
         ] })
       ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("style", { children: `
+                .markdown-rendered-message {
+                    width: 100% !important;
+                    min-width: 0 !important;
+                }
+                .markdown-rendered-message blockquote {
+                    margin: 8px 0 !important;
+                    padding: 4px 0 4px 12px !important;
+                    border-left: 2px solid var(--interactive-accent) !important;
+                    width: auto !important;
+                    max-width: 100% !important;
+                }
+                /* Estilo especial para los logs del Arquitecto */
+                .markdown-rendered-message p {
+                    margin: 4px 0 !important;
+                    width: 100% !important;
+                    white-space: pre-wrap !important;
+                    word-wrap: break-word !important;
+                }
+            ` }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
         "div",
         {
@@ -22156,17 +22403,31 @@ var ChatComponent = ({ app, settings }) => {
                 currentMode === "local" && currentAgent.includes("Visionario") && "\u{1F4A1}",
                 currentMode === "web" && "\u{1F310}",
                 currentMode === "hybrid" && "\u{1F91D}",
-                currentMode === "blueprint" && "\u{1F5FA}\uFE0F"
+                currentMode === "blueprint" && "\u{1F4DA}"
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { style: { margin: "0 0 10px 0", color: "var(--text-normal)" }, children: currentMode === "local" ? "Interrogatorio Local" : currentMode === "web" ? "Investigaci\xF3n Aut\xF3noma" : currentMode === "hybrid" ? "An\xE1lisis H\xEDbrido 360" : "Ejecuci\xF3n Multi-Agente" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { style: { fontSize: "0.9em", maxWidth: "80%" }, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { style: { margin: "0 0 10px 0", color: "var(--text-normal)" }, children: currentMode === "local" ? "Interrogatorio Local" : currentMode === "web" ? "Investigaci\xF3n Aut\xF3noma" : currentMode === "hybrid" ? "An\xE1lisis H\xEDbrido 360" : "Blueprints MI-AI" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { style: { fontSize: "0.9em", maxWidth: "85%", lineHeight: 1.45 }, children: [
                 currentMode === "local" && currentAgent.includes("Detective") && "Extraer\xE9 datos y hechos precisos desde el contexto de tus notas locales sin interpretaci\xF3n.",
                 currentMode === "local" && currentAgent.includes("Editor") && "Tomar\xE9 tus notas y redactar\xE9 un nuevo resumen ejecutivo coherente y con narrativa.",
                 currentMode === "local" && currentAgent.includes("Cr\xEDtico") && "Buscar\xE9 brechas de informaci\xF3n t\xE9cnica y contradicciones ocultas en tus recortes.",
                 currentMode === "local" && currentAgent.includes("Visionario") && "Proyectar\xE9 el futuro y propondr\xE9 innovaciones disruptivas usando de base tus notas.",
                 currentMode === "web" && "Saldr\xE9 a internet, buscar\xE9 fuentes, extraer\xE9 contexto de las mejores y simular\xE9 un debate interno para darte la respuesta m\xE1s rica.",
                 currentMode === "hybrid" && "Revisar\xE9 tus notas locales y si detecto vac\xEDos saldr\xE9 a internet para comparar y complementar la informaci\xF3n con datos externos.",
-                currentMode === "blueprint" && "Orquestar\xE9 un escuadr\xF3n pre-programado. Comandos: '/roadmap [tema]', '/synergy [temas]', o '/organize [Ruta_Carpeta]'."
+                currentMode === "blueprint" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "/explore" }),
+                  " lanza b\xFAsquedas acad\xE9micas por ",
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "ejes" }),
+                  " (cada concepto, cada par de conceptos y, si aplica, la combinaci\xF3n completa) en arXiv y web acad\xE9mica, fusiona resultados y genera un informe con s\xEDntesis cruzada.",
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}),
+                  "Tambi\xE9n: ",
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { style: { fontSize: "0.88em" }, children: "/roadmap [tema]" }),
+                  ", ",
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { style: { fontSize: "0.88em" }, children: "/synergy [t1, t2, \u2026]" }),
+                  " (sinergias h\xEDbrido local+web), ",
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { style: { fontSize: "0.88em" }, children: "/organize" }),
+                  " (vault incremental)."
+                ] })
               ] })
             ] }),
             messages.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: {
@@ -22230,14 +22491,32 @@ var ChatComponent = ({ app, settings }) => {
         borderRadius: "4px",
         color: "var(--text-muted)"
       }, children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "\u{1F52E} Blueprints:" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { style: { margin: "4px 0", paddingLeft: "16px" }, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/roadmap [tema]" }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/synergy [tema1, tema2]" }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "\u{1F52E} Blueprints" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { style: { margin: "6px 0 8px 0", paddingLeft: "16px", lineHeight: 1.5 }, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/explore [c1, c2, \u2026]" }),
+            " \u2014 ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "exploraci\xF3n literaria multi-concepto" }),
+            " (2\u20135 t\xE9rminos separados por comas). B\xFAsqueda por ejes acad\xE9micos, informe y guardado en ",
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "MI-AI Reports" }),
+            "."
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/roadmap [tema]" }),
+            " \u2014 roadmap de investigaci\xF3n (local + web)."
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/synergy [tema1, tema2]" }),
+            " \u2014 matriz de sinergias (vault + web por tema)."
+          ] }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/organize" }),
-            " \u2014 organiza todo el vault (incremental)"
+            " \u2014 organiza el vault de forma incremental."
           ] })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: { fontSize: "0.92em", color: "var(--text-normal)", opacity: 0.9 }, children: [
+          "Ejemplo: ",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "/explore quantitative modeling, microstructures, finance" })
         ] })
       ] }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { style: {
@@ -22256,7 +22535,7 @@ var ChatComponent = ({ app, settings }) => {
             value: input,
             onChange: (e) => setInput(e.target.value),
             onKeyDown: (e) => e.key === "Enter" && handleSend(),
-            placeholder: "...",
+            placeholder: currentMode === "blueprint" ? "/explore concepto1, concepto2, concepto3" : "...",
             style: {
               flex: 1,
               background: "transparent",

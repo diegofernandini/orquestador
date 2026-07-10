@@ -4,41 +4,49 @@
     "type": "split",
     "children": [
       {
-        "id": "a95274d33dd9e163",
+        "id": "f641aac8e0a74598",
         "type": "tabs",
         "children": [
           {
-            "id": "55a83adaf1424db7",
-            "type": "leaf",
-            "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Vista gráfica"
-            }
-          },
-          {
-            "id": "71312fb1a370a097",
+            "id": "2c8b273e38f7edc0",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "MI-AI_Report_2026-04-27T20-56-42-098Z.md",
+                "file": "MI-AI_Report_2026-06-20T01-28-11-339Z.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "MI-AI_Report_2026-04-27T20-56-42-098Z"
+              "title": "MI-AI_Report_2026-06-20T01-28-11-339Z"
             }
           },
           {
-            "id": "f9fda3ac37fcde5b",
+            "id": "fb3affdacb312338",
             "type": "leaf",
             "state": {
-              "type": "graph",
-              "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Vista gráfica"
+              "type": "markdown",
+              "state": {
+                "file": "MI-AI_Report_2026-07-03T21-25-20-801Z.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "MI-AI_Report_2026-07-03T21-25-20-801Z"
+            }
+          },
+          {
+            "id": "830535ef96edc39c",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "MI-AI_Report_2026-07-03T21-34-59-305Z.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "MI-AI_Report_2026-07-03T21-34-59-305Z"
             }
           }
         ],
@@ -175,17 +183,17 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "MI-AI_Report_2026-04-24T05-22-00-693Z.md",
+                "file": "MI-AI_Report_2026-05-14T16-25-58-939Z.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "Esquema de MI-AI_Report_2026-04-24T05-22-00-693Z"
+              "title": "Esquema de MI-AI_Report_2026-05-14T16-25-58-939Z"
             }
           },
           {
-            "id": "5ad70ba2a0a48901",
+            "id": "ee9facc933b0a668",
             "type": "leaf",
             "state": {
               "type": "mi-ai-chat-view",
@@ -213,30 +221,37 @@
       "mi-ai-brain:MI-AI Chat": false
     }
   },
-  "active": "f9fda3ac37fcde5b",
+  "active": "830535ef96edc39c",
   "lastOpenFiles": [
-    "MI-AI_Report_2026-04-21T17-49-23-980Z.md",
-    "MI-AI_Report_2026-04-21T18-05-11-342Z.md",
-    "MI-AI_Report_2026-04-24T05-29-29-912Z.md",
-    "MI-AI_Report_2026-04-27T20-56-42-098Z.md",
-    "Organizados/MI-AI_Report_2026-04-21T18-05-11-342Z.md",
-    "Organizados/MI-AI_Report_2026-04-21T18-01-24-641Z.md",
-    "Organizados/MI-AI_Report_2026-04-21T17-49-23-980Z.md",
-    "Organizados/MI-AI_Report_2026-04-21T18-18-55-298Z.md",
-    "Organizados/MI-AI_Report_2026-04-24T05-29-29-912Z.md",
-    "MI-AI_Report_2026-04-21T18-01-24-641Z.md",
-    "Organizados/MI-AI_Report_2026-04-23T13-58-33-028Z.md",
-    "MI-AI_Report_2026-04-21T18-18-55-298Z.md",
-    "Organizados/Sin título.md",
-    "Organizados",
-    "MI-AI_Report_2026-04-24T05-22-00-693Z.md",
+    "MI-AI_Report_2026-07-03T21-25-20-801Z.md",
+    "MI-AI_Report_2026-07-03T21-34-59-305Z.md",
+    "MI-AI Reports/EXPLORE_VisAWI_AttrakDiff_SUPR-Q_107743.256304166.md",
+    "MI-AI_Report_2026-06-20T01-28-11-339Z.md",
+    "MI-AI Reports/EXPLORE_attractiveness_kpi_ui_107095.404329875.md",
     "Sin título.md",
-    "MI-AI_Report_2026-04-23T21-34-34-814Z.md",
+    "reports/transcript_explore_e-commerce___bookstore_trends__1781918888.log.md",
+    "MI-AI_Report_2026-06-19T00-43-44-184Z.md",
+    "MI-AI Reports/EXPLORE_e-commerce_bookstore_tren_customer_segme_513293.725697375.md",
+    "MI-AI Reports/EXPLORE_e-commerce_bookstore_tren_recommendation_512745.354867375.md",
+    "MI-AI_Report_2026-06-06T02-08-37-686Z.md",
+    "MI-AI_Report_2026-06-19T22-07-44-135Z.md",
+    "MI-AI_Report_2026-06-19T23-03-30-038Z.md",
+    "MI-AI Reports/EXPLORE_e-commerce_bookstore_trends_505180.119452958.md",
+    "MI-AI_Report_2026-06-19T22-40-29-692Z.md",
+    "MI-AI Reports/EXPLORE_e-commerce_bookstore_trends_503800.674168333.md",
+    "MI-AI Reports/EXPLORE_e-commerce_bookstore_trends_501836.031622291.md",
+    "MI-AI_Report_2026-05-14T16-25-58-939Z.md",
+    "reports/transcript_explore_ecommerce___bookstore___trends_1781829821.log.md",
+    "reports",
+    "MI-AI Reports/EXPLORE_ecommerce_bookstore_trends_473872.202742041.md",
+    "MI-AI_Report_2026-06-05T20-52-34-154Z.md",
+    "MI-AI_Report_2026-06-05T19-49-25-200Z.md",
+    "MI-AI_Report_2026-05-11T15-28-39-537Z.md",
+    "MI-AI_Report_2026-04-21T18-05-11-342Z.md",
+    "MI-AI Reports/ROADMAP_indice_de_price_106148.208975666.md",
+    "MI-AI Reports/EXPLORE_ley_de_obsoles_105914.080459041.md",
+    "Organizados",
     "Estudios de usabilidad",
-    "MI-AI_Report_2026-04-23T13-58-33-028Z.md",
-    "MI-AI Reports/ROADMAP_Impacto_de_la_tecnol_52280.781425875.md",
-    "2026-04-22.md",
-    "MI-AI Reports",
-    "Bienvenido.md"
+    "MI-AI Reports"
   ]
 }
