@@ -3470,5 +3470,335 @@
       }
     ],
     "totalDurationMs": 151780
+  },
+  {
+    "id": "run_1783719437494",
+    "goal": "A bookstore app",
+    "projectName": "books",
+    "user": "anonymous",
+    "startedAt": "2026-07-10T21:37:17.494Z",
+    "finishedAt": "2026-07-10T21:37:44.555Z",
+    "status": "aborted",
+    "steps": [
+      {
+        "role": "orquestador",
+        "model": "llama3.1",
+        "durationMs": 9372,
+        "tokens": 506
+      }
+    ],
+    "totalDurationMs": 27061
+  },
+  {
+    "id": "run_1783729091753",
+    "goal": "una app mobile para una libreria",
+    "projectName": "books",
+    "user": "anonymous",
+    "startedAt": "2026-07-11T00:18:11.753Z",
+    "finishedAt": "2026-07-11T00:18:11.830Z",
+    "status": "done",
+    "steps": [
+      {
+        "role": "planner",
+        "model": "qwen3:14b",
+        "durationMs": 14,
+        "tokens": 0
+      },
+      {
+        "role": "research",
+        "model": "gemma3:12b",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "strategy",
+        "model": "qwen3:14b",
+        "durationMs": 5,
+        "tokens": 0
+      },
+      {
+        "role": "content",
+        "model": "gemma3:12b",
+        "durationMs": 5,
+        "tokens": 0
+      },
+      {
+        "role": "technical",
+        "model": "qwen3:14b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "ux_architecture",
+        "model": "qwen3:32b",
+        "durationMs": 2,
+        "tokens": 0
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "accessibility",
+        "model": "gemma3:12b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "figma_generator",
+        "model": "qwen3:14b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "react_agent",
+        "model": "qwen3:30b",
+        "durationMs": 3,
+        "tokens": 0
+      }
+    ],
+    "totalDurationMs": 77
+  },
+  {
+    "id": "run_1783730373227",
+    "goal": "i want to design a mobile app for a bookstore",
+    "projectName": "book",
+    "user": "anonymous",
+    "startedAt": "2026-07-11T00:39:33.227Z",
+    "finishedAt": "2026-07-11T00:39:33.319Z",
+    "status": "done",
+    "steps": [
+      {
+        "role": "planner",
+        "model": "qwen3:14b",
+        "durationMs": 8,
+        "tokens": 0
+      },
+      {
+        "role": "research",
+        "model": "gemma3:12b",
+        "durationMs": 8,
+        "tokens": 0
+      },
+      {
+        "role": "strategy",
+        "model": "qwen3:14b",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "content",
+        "model": "gemma3:12b",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "technical",
+        "model": "qwen3:14b",
+        "durationMs": 8,
+        "tokens": 0
+      },
+      {
+        "role": "ux_architecture",
+        "model": "qwen3:32b",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "accessibility",
+        "model": "gemma3:12b",
+        "durationMs": 7,
+        "tokens": 0
+      },
+      {
+        "role": "figma_generator",
+        "model": "qwen3:14b",
+        "durationMs": 5,
+        "tokens": 0
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 7,
+        "tokens": 0
+      },
+      {
+        "role": "react_agent",
+        "model": "qwen3:30b",
+        "durationMs": 6,
+        "tokens": 0
+      }
+    ],
+    "totalDurationMs": 92
+  },
+  {
+    "id": "run_1783730430252",
+    "goal": "i want to design a mobile app for a bookstore",
+    "projectName": "book2",
+    "user": "anonymous",
+    "startedAt": "2026-07-11T00:40:30.253Z",
+    "finishedAt": "2026-07-11T00:40:30.330Z",
+    "status": "done",
+    "steps": [
+      {
+        "role": "planner",
+        "model": "qwen3:14b",
+        "durationMs": 11,
+        "tokens": 0
+      },
+      {
+        "role": "research",
+        "model": "gemma3:12b",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "strategy",
+        "model": "qwen3:14b",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "content",
+        "model": "gemma3:12b",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "technical",
+        "model": "qwen3:14b",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "ux_architecture",
+        "model": "qwen3:32b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "accessibility",
+        "model": "gemma3:12b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "figma_generator",
+        "model": "qwen3:14b",
+        "durationMs": 3,
+        "tokens": 0
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "react_agent",
+        "model": "qwen3:30b",
+        "durationMs": 4,
+        "tokens": 0
+      }
+    ],
+    "totalDurationMs": 77
+  },
+  {
+    "id": "run_1783736052866",
+    "goal": "My client wants a fresh bookstore app",
+    "projectName": "book2",
+    "user": "anonymous",
+    "startedAt": "2026-07-11T02:14:12.866Z",
+    "finishedAt": "2026-07-11T02:30:55.642Z",
+    "status": "done",
+    "steps": [
+      {
+        "role": "planner",
+        "model": "qwen3:14b",
+        "durationMs": 57517,
+        "tokens": 1253
+      },
+      {
+        "role": "research",
+        "model": "gemma3:12b",
+        "durationMs": 118094,
+        "tokens": 6691
+      },
+      {
+        "role": "strategy",
+        "model": "qwen3:14b",
+        "durationMs": 115096,
+        "tokens": 4258
+      },
+      {
+        "role": "content",
+        "model": "gemma3:12b",
+        "durationMs": 68720,
+        "tokens": 3247
+      },
+      {
+        "role": "technical",
+        "model": "qwen3:14b",
+        "durationMs": 118709,
+        "tokens": 3853
+      },
+      {
+        "role": "ux_architecture",
+        "model": "qwen3:32b",
+        "durationMs": 78,
+        "tokens": 0
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 109104,
+        "tokens": 3558
+      },
+      {
+        "role": "accessibility",
+        "model": "gemma3:12b",
+        "durationMs": 142815,
+        "tokens": 6344
+      },
+      {
+        "role": "figma_generator",
+        "model": "qwen3:14b",
+        "durationMs": 203965,
+        "tokens": 5001
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 170,
+        "tokens": 0
+      },
+      {
+        "role": "react_agent",
+        "model": "qwen3:30b",
+        "durationMs": 68402,
+        "tokens": 2038
+      }
+    ],
+    "totalDurationMs": 1002776
   }
 ]

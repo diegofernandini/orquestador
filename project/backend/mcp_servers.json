@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "design-inspiration": {
+      "type": "cli",
+      "command": "${DESIGN_INSPIRATION_CMD}",
+      "args": "${DESIGN_INSPIRATION_ARGS_JSON}"
+    },
+    "penpot": {
+      "type": "http",
+      "url": "${PENPOT_MCP_URL}"
+    },
+    "arxiv": {
+      "type": "cli",
+      "command": "${ARXIV_MCP_CMD}",
+      "args": "${ARXIV_MCP_ARGS_JSON}"
+    }
+  }
+}

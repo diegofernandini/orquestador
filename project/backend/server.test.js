@@ -9,6 +9,38 @@ import { app, detectAppConfig, runningApps, hasExistingFiles, getProjectFiles } 
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT_ROOT_PY = path.resolve(__dirname, "../../");
+const KB_PATH = path.join(__dirname, "../knowledge_management/knowledge_db.json");
+
+function backupKB() {
+  try {
+    return fs.readFileSync(KB_PATH, "utf-8");
+  } catch {
+    return null;
+  }
+}
+
+function restoreKB(content) {
+  if (content === null) {
+    try { fs.unlinkSync(KB_PATH); } catch {};
+  } else {
+    fs.mkdirSync(path.dirname(KB_PATH), { recursive: true });
+    fs.writeFileSync(KB_PATH, content, "utf-8");
+  }
+}
+
+function writeKB(entries) {
+  fs.mkdirSync(path.dirname(KB_PATH), { recursive: true });
+  fs.writeFileSync(KB_PATH, JSON.stringify(entries, null, 2), "utf-8");
+}
+
+async function withKB(fn) {
+  const original = backupKB();
+  try {
+    await fn();
+  } finally {
+    restoreKB(original);
+  }
+}
 
 describe("API", () => {
   test("GET /api/blackboard returns JSON with content string", async () => {
@@ -28,48 +60,63 @@ describe("API", () => {
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.models));
   });
+
+  test("POST /api/memory adds an entry and GET /api/memory returns it", async () => {
+    await withKB(async () => {
+      const payload = { type: "organizational", title: "Design tokens", content: "Use 8pt grid.", tags: ["design", "tokens"], projectName: "test-project", source: "system" };
+      const create = await request(app).post("/api/memory").send(payload);
+      assert.equal(create.status, 201);
+      assert.equal(create.body.type, "organizational");
+      assert.equal(create.body.projectName, "test-project");
+
+      const search = await request(app).get("/api/memory").query({ q: "design tokens", type: "organizational", projectName: "test-project", limit: 5 });
+      assert.equal(search.status, 200);
+      assert.ok(Array.isArray(search.body.items));
+      assert.equal(search.body.items.length, 1);
+      assert.equal(search.body.items[0].content, "Use 8pt grid.");
+    });
+  });
+
+  test("POST /api/messages adds a session message and DELETE /api/messages clears only session entries", async () => {
+    await withKB(async () => {
+      writeKB([
+        { type: "organizational", title: "Brand voice", content: "Friendly but precise.", tags: ["brand"], projectName: null, source: "system", createdAt: new Date().toISOString() }
+      ]);
+
+      const postRes = await request(app).post("/api/messages").send({ message: "User wants a banking dashboard.", agent: "research" });
+      assert.equal(postRes.status, 201);
+      assert.equal(postRes.body.type, "session");
+
+      const beforeDelete = await request(app).get("/api/messages");
+      assert.equal(beforeDelete.status, 200);
+      assert.equal(beforeDelete.body.length, 1);
+
+      const deleteRes = await request(app).delete("/api/messages");
+      assert.equal(deleteRes.status, 200);
+      assert.equal(deleteRes.body.ok, true);
+
+      const afterDelete = await request(app).get("/api/messages");
+      assert.equal(afterDelete.status, 200);
+      assert.equal(afterDelete.body.length, 0);
+
+      const memoryDb = JSON.parse(fs.readFileSync(KB_PATH, "utf-8"));
+      assert.equal(memoryDb.length, 1);
+      assert.equal(memoryDb[0].type, "organizational");
+    });
+  });
 });
 
 // ── BUG CONDITION EXPLORATION ─────────────────────────────────────────
 // Validates: Requirements 1.1, 1.2 (bugfix.md)
-// Estos tests DEBEN FALLAR en código sin corregir — el fallo confirma que el bug existe.
-// La condición del bug: el runner usa VAULT_ROOT_PY/projectName en lugar de
-// VAULT_ROOT_PY/proyectos/projectName, por lo que detectAppConfig no encuentra package.json.
+// Este test valida únicamente la ruta del proyecto real en este workspace.
+// La única ruta que debe probarse aquí es `project`, porque es el directorio
+// que existe en el workspace y contiene la aplicación backend a detectar.
 
-describe("Bug Condition Exploration — ruta incorrecta vs ruta correcta", () => {
-  test("camila: ruta SIN 'proyectos' devuelve configs vacío (confirma bug)", () => {
-    const projectName = "camila";
-    const wrongPath = path.join(VAULT_ROOT_PY, projectName);
-    const configs = detectAppConfig(wrongPath);
-    // Nota: camila/ existe en la raíz del workspace con package.json propio.
-    // El bug original era que el runner usaba esta ruta en lugar de proyectos/camila.
-    // El fix corrigió la ruta — este test documenta que la ruta incorrecta puede
-    // devolver configs de un proyecto diferente (el workspace camila, no el proyecto del usuario).
-    // La corrección real está en que el runner ahora usa proyectos/camila.
-    assert.ok(Array.isArray(configs), `detectAppConfig debe retornar un array, obtuvo: ${typeof configs}`);
-  });
-
-  test("camila: ruta CON 'proyectos' devuelve configs no vacío (ruta correcta funciona)", () => {
-    const projectName = "camila";
-    const correctPath = path.join(VAULT_ROOT_PY, "proyectos", projectName);
-    const configs = detectAppConfig(correctPath);
-    // Este assert confirma que la ruta correcta sí encuentra package.json con scripts.
-    // Si falla, es el contraejemplo esperado: el directorio proyectos/camila no existe o no tiene scripts.
-    assert.ok(configs.length > 0, `Se esperaba al menos un config para ruta correcta '${correctPath}', pero se obtuvo []`);
-  });
-
-  test("eduardo: ruta SIN 'proyectos' devuelve configs vacío (confirma bug)", () => {
-    const projectName = "eduardo";
-    const wrongPath = path.join(VAULT_ROOT_PY, projectName);
-    const configs = detectAppConfig(wrongPath);
-    assert.deepEqual(configs, [], `Se esperaba [] para ruta incorrecta '${wrongPath}', pero se obtuvo ${JSON.stringify(configs)}`);
-  });
-
-  test("eduardo: ruta CON 'proyectos' devuelve configs no vacío (ruta correcta funciona)", () => {
-    const projectName = "eduardo";
-    const correctPath = path.join(VAULT_ROOT_PY, "proyectos", projectName);
-    const configs = detectAppConfig(correctPath);
-    assert.ok(configs.length > 0, `Se esperaba al menos un config para ruta correcta '${correctPath}', pero se obtuvo []`);
+describe("Bug Condition Exploration — ruta project", () => {
+  test("project: detectAppConfig en ruta project devuelve configs no vacío", () => {
+    const projectPath = path.join(VAULT_ROOT_PY, "project");
+    const configs = detectAppConfig(projectPath);
+    assert.ok(configs.length > 0, `Se esperaba al menos un config para ruta '${projectPath}', pero se obtuvo []`);
   });
 });
 

@@ -1,8 +1,24 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./AutomationPanel.css";
+import ProductDesignerPipeline from "./ProductDesignerPipeline.jsx";
 
 const PRIORITY_COLOR = { high: "#ef4444", medium: "#eab308", low: "#22c55e" };
 const STEP_LABELS = ["Orquestador", "Arquitecto", "Implementador", "Review"];
+
+const PIPELINE_PATTERNS = [
+  {
+    id: "codigo-secuencial",
+    label: "Codigo secuencial",
+    icon: "⚡",
+    description: "Pipeline lineal de 4 pasos: Orquestador → Arquitecto → Implementador → Review",
+  },
+  {
+    id: "product-designer-hybrid",
+    label: "Product Designer Hybrid",
+    icon: "🎨",
+    description: "Pipeline híbrido con agentes paralelos de diseño, UX y generación de prototipos",
+  },
+];
 
 export default function AutomationPanel() {
   const [input, setInput] = useState("");
@@ -11,7 +27,10 @@ export default function AutomationPanel() {
   const [alerts, setAlerts] = useState([]);
   const [metrics, setMetrics] = useState({});
   const [newTask, setNewTask] = useState({ title: "", priority: "medium", assignedRole: "orquestador" });
+  const [selectedPattern, setSelectedPattern] = useState("codigo-secuencial");
+  const [patternDropdownOpen, setPatternDropdownOpen] = useState(false);
   const eventSourceRef = useRef(null);
+  const dropdownRef = useRef(null);
 
   useEffect(() => {
     fetchAll();
@@ -26,6 +45,17 @@ export default function AutomationPanel() {
     es.addEventListener("metrics",         (e) => setMetrics(JSON.parse(e.data)));
     es.addEventListener("blackboard:change", () => fetchTasks());
     return () => es.close();
+  }, []);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setPatternDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
   async function fetchAll() {
@@ -72,6 +102,7 @@ export default function AutomationPanel() {
 
   const currentStep = pipelineStatus?.currentStep ?? -1;
   const isRunning   = pipelineStatus?.running ?? false;
+  const activePattern = PIPELINE_PATTERNS.find((p) => p.id === selectedPattern);
 
   return (
     <div className="automation">
@@ -85,28 +116,103 @@ export default function AutomationPanel() {
 
       {/* ── Pipeline automático ── */}
       <section className="section">
-        <h3 className="section-title">⚡ Pipeline Automático</h3>
-        <div className="pipeline-steps">
-          {STEP_LABELS.map((label, i) => (
-            <div key={i} className={`pipeline-step ${i === currentStep && isRunning ? "active" : ""} ${pipelineStatus?.log?.[i]?.status === "ok" ? "done" : ""} ${pipelineStatus?.log?.[i]?.status === "error" ? "err" : ""}`}>
-              <span className="step-num">{i + 1}</span>
-              <span>{label}</span>
+        {/* Header with dropdown */}
+        <div className="pipeline-header">
+          <h3 className="section-title">⚡ Pipeline Automático</h3>
+
+          {/* Pattern selector dropdown */}
+          <div className="pattern-selector" ref={dropdownRef}>
+            <button
+              id="pipeline-pattern-dropdown-btn"
+              className="pattern-dropdown-btn"
+              onClick={() => setPatternDropdownOpen((v) => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={patternDropdownOpen}
+            >
+              <span className="pattern-dropdown-icon">{activePattern?.icon}</span>
+              <span className="pattern-dropdown-label">{activePattern?.label}</span>
+              <span className={`pattern-dropdown-chevron ${patternDropdownOpen ? "open" : ""}`}>▾</span>
+            </button>
+
+            {patternDropdownOpen && (
+              <div className="pattern-dropdown-menu" role="listbox">
+                {PIPELINE_PATTERNS.map((pattern) => (
+                  <button
+                    key={pattern.id}
+                    id={`pipeline-pattern-option-${pattern.id}`}
+                    className={`pattern-dropdown-item ${selectedPattern === pattern.id ? "selected" : ""}`}
+                    role="option"
+                    aria-selected={selectedPattern === pattern.id}
+                    onClick={() => {
+                      setSelectedPattern(pattern.id);
+                      setPatternDropdownOpen(false);
+                    }}
+                  >
+                    <span className="pattern-item-icon">{pattern.icon}</span>
+                    <div className="pattern-item-text">
+                      <span className="pattern-item-label">{pattern.label}</span>
+                      <span className="pattern-item-desc">{pattern.description}</span>
+                    </div>
+                    {selectedPattern === pattern.id && <span className="pattern-item-check">✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── Codigo secuencial view ── */}
+        {selectedPattern === "codigo-secuencial" && (
+          <>
+            <div className="pipeline-steps">
+              {STEP_LABELS.map((label, i) => (
+                <div key={i} className={`pipeline-step ${i === currentStep && isRunning ? "active" : ""} ${pipelineStatus?.log?.[i]?.status === "ok" ? "done" : ""} ${pipelineStatus?.log?.[i]?.status === "error" ? "err" : ""}`}>
+                  <span className="step-num">{i + 1}</span>
+                  <span>{label}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="pipeline-input-row">
-          <input
-            className="auto-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && runPipeline()}
-            placeholder="Objetivo para el pipeline completo..."
-            disabled={isRunning}
-          />
-          <button className="run-btn" onClick={runPipeline} disabled={isRunning || !input.trim()}>
-            {isRunning ? "Ejecutando..." : "▶ Ejecutar"}
-          </button>
-        </div>
+            <div className="pipeline-input-row">
+              <input
+                className="auto-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && runPipeline()}
+                placeholder="Objetivo para el pipeline completo..."
+                disabled={isRunning}
+              />
+              <button className="run-btn" onClick={runPipeline} disabled={isRunning || !input.trim()}>
+                {isRunning ? "Ejecutando..." : "▶ Ejecutar"}
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ── Product Designer Hybrid view ── */}
+        {selectedPattern === "product-designer-hybrid" && (
+          <>
+            <div className="pdh-description">
+              <span className="pdh-badge">🧪 Hybrid Multi-Agent</span>
+              <p className="pdh-desc-text">
+                Parallel research → UX architecture → Design system → Critique loop → React prototype
+              </p>
+            </div>
+            <ProductDesignerPipeline isRunning={isRunning} activeStageId={null} />
+            <div className="pipeline-input-row">
+              <input
+                className="auto-input"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && runPipeline()}
+                placeholder="Describe el producto a diseñar..."
+                disabled={isRunning}
+              />
+              <button className="run-btn" onClick={runPipeline} disabled={isRunning || !input.trim()}>
+                {isRunning ? "Diseñando..." : "▶ Ejecutar"}
+              </button>
+            </div>
+          </>
+        )}
       </section>
 
       {/* ── Gestión de tareas ── */}

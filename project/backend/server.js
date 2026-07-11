@@ -9,11 +9,21 @@ import { monitor } from "./monitor.js";
 import { taskManager } from "./taskManager.js";
 import { requireAuth, requireAdmin, loginUser, loadUsers, saveUsers } from "./auth.js";
 import { metrics } from "./metrics.js";
+import { addMemoryEntry, loadMemoryDBEntries, loadMemoryEntries, saveMemoryEntries, searchMemory, retrieveRelevantMemory, saveMcpOutput, getMcpOutputs, buildMcpGraph } from "./memory.js";
+import dotenv from "dotenv";
+import mcpRouter from "./mcpRouter.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// Load environment variables from project/backend/.env (if present)
+try {
+  dotenv.config({ path: path.join(__dirname, ".env") });
+} catch (e) {
+  // ignore
+}
 
 const OLLAMA_URL = "http://localhost:11434/api/chat";
 const VAULT_ROOT = path.resolve(__dirname, "../../");
@@ -55,7 +65,10 @@ app.get("/api/pipeline/state", (req, res) => {
 
     const nextStep = completed.length < 4 ? completed.length : null;
     const hasPending = completed.length > 0 && completed.length < 4;
-    res.json({ completed, projectName, nextStep, hasPending, goal, pipelineRunning });
+    const pipelineType = content.includes("# Product Designer Hybrid Pipeline")
+      ? "product-designer-hybrid"
+      : "codigo-secuencial";
+    res.json({ completed, projectName, nextStep, hasPending, goal, pipelineRunning, pipelineType });
   } catch {
     res.json({ completed: [], projectName: null, nextStep: null, hasPending: false, pipelineRunning });
   }
@@ -73,6 +86,64 @@ app.post("/api/pipeline/reset-lock", (req, res) => {
   // Marcar todos los runs "running" como aborted en disco
   metrics.recoverStale();
   res.json({ ok: true, wasRunning });
+});
+
+// MCP endpoints
+app.get("/api/mcp/state", (req, res) => {
+  try {
+    res.json({ ok: true, state: mcpRouter.getState() });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get("/api/mcp/health", async (req, res) => {
+  const serverKey = req.query.server || "penpot";
+  try {
+    const health = await mcpRouter.health(serverKey);
+    res.json({ ok: true, serverKey, health });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get("/api/mcp/graph", (req, res) => {
+  const server = req.query.server || null;
+  try {
+    const graph = buildMcpGraph({ server });
+    res.json({ ok: true, graph });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.post("/api/mcp/call", async (req, res) => {
+  const { serverKey, payload } = req.body || {};
+  if (!serverKey) return res.status(400).json({ ok: false, error: "serverKey required" });
+  try {
+    const result = await mcpRouter.call(serverKey, payload || {}, { attempts: 3 });
+    // persist result to memory for downstream agents
+    try {
+      const content = result.result?.body || result.result || result;
+      saveMcpOutput({ server: serverKey, key: payload?.key || null, content });
+    } catch (ee) {
+      console.error("Failed to save MCP output", ee.message);
+    }
+    res.json({ ok: true, result });
+  } catch (e) {
+    addMemoryEntry({ type: "session", title: `mcp_error:${serverKey}`, content: e.message || String(e), tags: ["mcp-error", serverKey], source: "mcp" });
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+app.get("/api/memory/mcp-outputs", (req, res) => {
+  const server = req.query.server || null;
+  try {
+    const outputs = getMcpOutputs({ server });
+    res.json({ ok: true, outputs });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
 });
 
 // ── CHAT → OLLAMA (streaming) ─────────────────────────────────────────
@@ -181,34 +252,53 @@ app.get("/api/models", async (req, res) => {
 
 // ── KNOWLEDGE BASE (mensajes de agentes) ─────────────────────────────
 
-function loadKB() {
-  try { return JSON.parse(fs.readFileSync(KB_PATH, "utf-8")); }
-  catch { return []; }
+function loadSessionMessages() {
+  return loadMemoryDBEntries().filter((entry) => entry.type === "session");
 }
 
-function saveKB(entries) {
-  fs.mkdirSync(path.dirname(KB_PATH), { recursive: true });
-  fs.writeFileSync(KB_PATH, JSON.stringify(entries, null, 2), "utf-8");
+function saveSessionMessages(entries) {
+  const persistentEntries = loadMemoryDBEntries().filter((entry) => entry.type !== "session");
+  saveMemoryEntries([...persistentEntries, ...entries]);
 }
 
 app.get("/api/messages", (req, res) => {
-  res.json(loadKB());
+  res.json(loadSessionMessages());
 });
 
 app.post("/api/messages", (req, res) => {
-  const { message, agent = "user" } = req.body;
+  const { message, agent = "user", projectName = null } = req.body;
   if (!message) return res.status(400).json({ error: "message requerido" });
-  const entries = loadKB();
-  const record = { ts: new Date().toISOString(), agent, content: message };
-  entries.push(record);
-  saveKB(entries);
+  const record = addMemoryEntry({
+    type: "session",
+    title: message.slice(0, 120),
+    content: message,
+    projectName,
+    source: agent,
+  });
   broadcast("kb:update", record);
   res.status(201).json(record);
 });
 
 app.delete("/api/messages", (req, res) => {
-  saveKB([]);
+  saveSessionMessages([]);
   res.json({ ok: true });
+});
+
+app.get("/api/memory", (req, res) => {
+  const { q = "", type, projectName, limit = 10 } = req.query;
+  const results = searchMemory({ query: String(q), type, projectName: projectName || null, limit: Number(limit) || 10 });
+  res.json({ items: results });
+});
+
+app.post("/api/memory", (req, res) => {
+  const { type = "session", title = "", content, tags = [], projectName = null, source = "system" } = req.body;
+  if (!content) return res.status(400).json({ error: "content requerido" });
+  if (!["organizational", "project", "session", "personal"].includes(type)) {
+    return res.status(400).json({ error: "type inválido" });
+  }
+  const record = addMemoryEntry({ type, title, content, tags, projectName, source });
+  broadcast("memory:added", record);
+  res.status(201).json(record);
 });
 
 // ── NOTIFICATIONS ─────────────────────────────────────────────────────
@@ -291,6 +381,72 @@ const AGENT_RULES = {
   arquitectura:   { file: "ArquitecturaRules.md",   model: "qwen2.5:7b" },
   implementacion: { file: "ImplementacionRules.md", model: "qwen2.5:32b" },
   review:         { file: "ReviewRules.md",          model: "llama3.1" },
+  planner:        { file: "Designer_PlannerRules.md",      model: "qwen3:14b" },
+  research:       { file: "Designer_ResearchRules.md",     model: "gemma3:12b" },
+  strategy:       { file: "Designer_StrategyRules.md",     model: "qwen3:14b" },
+  content:        { file: "Designer_ContentRules.md",      model: "gemma3:12b" },
+  technical:      { file: "Designer_TechnicalRules.md",     model: "qwen3:14b" },
+  ux_architecture:{ file: "Designer_UXArchRules.md",      model: "qwen3:32b" },
+  design_system:  { file: "Designer_DesignSystemRules.md", model: "gemma3:12b" },
+  accessibility:  { file: "Designer_AccessibilityRules.md", model: "gemma3:12b" },
+  penpot_generator:{ file: "Designer_PenpotRules.md",      model: "qwen3:14b" },
+  critique:       { file: "Designer_CritiqueRules.md",     model: "deepseek" },
+  react_agent:    { file: "Designer_ReactRules.md",       model: "qwen3:30b" },
+};
+
+const DESIGNER_PIPELINE = {
+  order: [
+    "planner",
+    "research",
+    "strategy",
+    "content",
+    "technical",
+    "ux_architecture",
+    "design_system",
+    "accessibility",
+    "penpot_generator",
+    "critique",
+    "react_agent",
+  ],
+  labels: {
+    planner: "1/11 Planner Agent",
+    research: "2/11 Research Agent",
+    strategy: "3/11 Product Strategy Agent",
+    content: "4/11 Content Agent",
+    technical: "5/11 Technical Agent",
+    ux_architecture: "6/11 UX Architecture Agent",
+    design_system: "7/11 Design System Agent",
+    accessibility: "8/11 Accessibility Agent",
+    penpot_generator: "9/11 Penpot Generator",
+    critique: "10/11 Critique Agent",
+    react_agent: "11/11 React Agent",
+  },
+  sectionTitles: {
+    planner: "Planner Agent",
+    research: "Research Agent",
+    strategy: "Product Strategy Agent",
+    content: "Content Agent",
+    technical: "Technical Agent",
+    ux_architecture: "UX Architecture Agent",
+    design_system: "Design System Agent",
+    accessibility: "Accessibility Agent",
+    penpot_generator: "Penpot Generator",
+    critique: "Critique Agent",
+    react_agent: "React Agent",
+  },
+  stepColors: {
+    planner: "#7c3aed",
+    research: "#0ea5e9",
+    strategy: "#22c55e",
+    content: "#f97316",
+    technical: "#f59e0b",
+    ux_architecture: "#8b5cf6",
+    design_system: "#ec4899",
+    accessibility: "#22c55e",
+    penpot_generator: "#fb7185",
+    critique: "#ef4444",
+    react_agent: "#22d3ee",
+  },
 };
 
 const STEP_LABELS = {
@@ -312,6 +468,267 @@ function loadRule(role) {
     const p = path.join(VAULT_ROOT_PY, "02_Agent_Memory", AGENT_RULES[role].file);
     return fs.readFileSync(p, "utf-8");
   } catch { return "Eres un agente de software."; }
+}
+
+function buildMemoryPrompt({ goal, role, projectName, previousText = "" }) {
+  const memory = retrieveRelevantMemory({ goal, role, projectName, previousText });
+  if (!memory) return "";
+  return `Shared memory / knowledge layer:\n${memory}\n\n`;
+}
+
+function getMemoryTypeForRole(role) {
+  const map = {
+    orquestador: "project",
+    arquitectura: "project",
+    implementacion: "project",
+    review: "session",
+    planner: "project",
+    research: "project",
+    strategy: "project",
+    content: "session",
+    technical: "project",
+    ux_architecture: "project",
+    design_system: "organizational",
+    accessibility: "organizational",
+    penpot_generator: "session",
+    critique: "session",
+    react_agent: "project",
+  };
+  return map[role] || "session";
+}
+
+function storeAgentMemory({ role, content, goal, projectName }) {
+  try {
+    addMemoryEntry({
+      type: getMemoryTypeForRole(role),
+      title: `${role} result for ${projectName || "project"}`,
+      content,
+      projectName,
+      source: role,
+    });
+  } catch (err) {
+    console.warn("Failed to store memory entry:", err.message);
+  }
+}
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function captureSection(content, title) {
+  const regex = new RegExp(`##\\s+${escapeRegex(title)}\\n([\\s\\S]*?)(?=\\n##\\s+[^\\n]+|$)`, "i");
+  const match = content.match(regex);
+  return match ? match[1].trim() : "";
+}
+
+function getRoleIndex(role) {
+  return DESIGNER_PIPELINE.order.indexOf(role);
+}
+
+function getRolePrompt(role, results, goal) {
+  const brief = `Product brief:\n${goal}\n\n`;
+  const plannerOutput = results.planner ? `Planner output:\n${results.planner}\n\n` : "";
+  const trackSummaries = ["research", "strategy", "content", "technical"]
+    .filter((r) => results[r])
+    .map((r) => `### ${DESIGNER_PIPELINE.sectionTitles[r]}\n${results[r]}`)
+    .join("\n\n");
+  const uxSummary = results.ux_architecture ? `UX Architecture:\n${results.ux_architecture}\n\n` : "";
+  const designSystemSummary = results.design_system ? `Design System:\n${results.design_system}\n\n` : "";
+  const accessibilitySummary = results.accessibility ? `Accessibility:\n${results.accessibility}\n\n` : "";
+  const dialogueSummary = results.design_system_accessibility_dialogue ? `Design system/accessibility alignment:\n${results.design_system_accessibility_dialogue}\n\n` : "";
+
+  switch (role) {
+    case "planner":
+      return `${brief}Create a machine-parseable plan that decomposes the product challenge into independent research, strategy, content, and technical work packages. Each package must have a concrete, testable deliverable.`;
+    case "research":
+      return `${brief}${plannerOutput}Using the Planner output, produce research findings, user needs, market signals, and risk considerations that will guide the rest of the pipeline.`;
+    case "strategy":
+      return `${brief}${plannerOutput}Using the Planner output, produce a product strategy that connects users, features, business goals, and success metrics. Specify clear product positioning and decision criteria.`;
+    case "content":
+      return `${brief}${plannerOutput}Using the Planner output, produce a content strategy and messaging structure that supports the proposed UX and product goals.`;
+    case "technical":
+      return `${brief}${plannerOutput}Using the Planner output, produce a technical constraints and implementation summary, including architecture risks, dependencies, integrations, and performance considerations.`;
+    case "ux_architecture":
+      return `${brief}${plannerOutput}${trackSummaries}Using these parallel track outputs, design the UX architecture, page structure, user flows, component hierarchy, and developer-facing interaction guidance.`;
+    case "design_system":
+      return `${brief}${plannerOutput}${uxSummary}${trackSummaries}Using the UX architecture and current design context, define a practical design system with tokens, component rules, spacing, typography, color, state behavior, and accessibility-conscious patterns.`;
+    case "accessibility":
+      return `${brief}${plannerOutput}${uxSummary}${designSystemSummary}${trackSummaries}Using the UX architecture and design system context, produce an accessibility review and concrete recommendations for inclusive UI, keyboard navigation, semantic structure, focus management, and contrast.`;
+    case "penpot_generator":
+      return `${brief}${plannerOutput}${uxSummary}${designSystemSummary}${accessibilitySummary}${trackSummaries}Review the current design outputs and determine whether the concept is viable enough to generate a Penpot plan. If it is, describe the Penpot page structure, component canvas, and handoff artifacts. If not, explain why the project should wait.`;
+    case "critique":
+      return `${brief}${plannerOutput}${uxSummary}${designSystemSummary}${accessibilitySummary}${dialogueSummary}${trackSummaries}Evaluate the combined design output. Provide observations, issues, recommendations, and a final numeric score between 0 and 100 for usability, accessibility, consistency, feasibility, and implementation readiness. End with "Score: <number>/100".`;
+    case "react_agent":
+      return `${brief}${plannerOutput}${uxSummary}${designSystemSummary}${accessibilitySummary}${dialogueSummary}${trackSummaries}Using the final design outputs and critique, generate a React frontend prototype. Output files in the format ### FILE: <relative-path> followed by code blocks. Focus on components, routes, interactions, and developer-ready structure.`;
+    default:
+      return `${brief}Use the available design context to produce a response for ${role}.`;
+  }
+}
+
+function parseCritiqueScore(text) {
+  const match = text.match(/Score:\s*(\d{1,3})\s*\/\s*100/i);
+  if (!match) return null;
+  const score = Number(match[1]);
+  return Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : null;
+}
+
+async function executeDesignerRole({ role, goal, projectName, results, send, runId, abortSignal, improveMode, baseDir, overridePrompt = null }) {
+  const promptContent = overridePrompt || getRolePrompt(role, results, goal, projectName);
+  const previousText = Object.entries(results)
+    .filter(([, value]) => value)
+    .map(([name, value]) => `${DESIGNER_PIPELINE.sectionTitles[name] || name}:\n${value}`)
+    .join("\n\n");
+
+  const memoryContext = buildMemoryPrompt({ goal, role, projectName, previousText });
+  const prompt = `${memoryContext}${promptContent}`;
+  const sysPrompt = loadRule(role) + (improveMode ? "\n\nMODO OPTIMIZACIÓN: El proyecto ya tiene archivos existentes. Preserva la consistencia y modifica solo lo necesario." : "");
+
+  send({
+    type: "step_start",
+    label: DESIGNER_PIPELINE.labels[role] || role,
+    model: AGENT_RULES[role]?.model,
+    color: DESIGNER_PIPELINE.stepColors[role] || "#999999",
+    role,
+  });
+
+  const t0 = Date.now();
+  let tokens = 0;
+  let response = "";
+  if (role === "penpot_generator") {
+    response = await streamOllamaWithMcp(
+      AGENT_RULES[role].model,
+      sysPrompt,
+      prompt,
+      (t) => { send({ type: "token", token: t }); tokens += t.length; },
+      abortSignal,
+      role,
+    );
+  } else {
+    response = await streamOllama(
+      AGENT_RULES[role].model,
+      sysPrompt,
+      prompt,
+      (t) => { send({ type: "token", token: t }); tokens += t.length; },
+      abortSignal,
+    );
+  }
+
+  send({ type: "step_done", role });
+  metrics.recordStep(runId, role, AGENT_RULES[role].model, Date.now() - t0, tokens);
+  storeAgentMemory({ role, content: response, goal, projectName });
+
+  if (role === "react_agent") {
+    const saved = extractAndSaveFiles(response, projectName, baseDir);
+    if (saved.length) send({ type: "files_saved", files: saved });
+    else send({ type: "files_saved", files: [], note: "No se detectaron archivos con formato ### FILE:" });
+  }
+
+  return response;
+}
+
+async function runProductDesignerPipeline({ goal, projectName, fromStep = 0, send, baseDir, runId, abortSignal }) {
+  const projectPath = path.join(baseDir, projectName);
+  const improveMode = hasExistingFiles(projectPath);
+  send({ type: "mode", value: improveMode ? "improve" : "create" });
+
+  let previousContent = "";
+  let previousSteps = {};
+  if (fromStep > 0) {
+    try { previousContent = fs.readFileSync(BLACKBOARD, "utf-8"); } catch {}
+    for (const role of DESIGNER_PIPELINE.order) {
+      previousSteps[role] = captureSection(previousContent, DESIGNER_PIPELINE.sectionTitles[role]);
+    }
+    const firstMissing = DESIGNER_PIPELINE.order.findIndex((role, idx) => idx < fromStep && !previousSteps[role]);
+    if (firstMissing !== -1) {
+      send({ type: "info", message: `⚠ Contexto previo no encontrado en ${DESIGNER_PIPELINE.sectionTitles[DESIGNER_PIPELINE.order[firstMissing]]} — reiniciando desde ese paso` });
+      fromStep = firstMissing;
+    }
+  }
+
+  const results = { ...previousSteps };
+  const runRole = async (role, overridePrompt = null) => {
+    const idx = getRoleIndex(role);
+    if (fromStep > idx) return results[role] || "";
+    if (results[role]) return results[role];
+    const response = await executeDesignerRole({
+      role,
+      goal,
+      projectName,
+      results,
+      send,
+      runId,
+      abortSignal,
+      improveMode,
+      baseDir,
+      overridePrompt,
+    });
+    results[role] = response;
+    return response;
+  };
+
+  await runRole("planner");
+
+  const independentTracks = ["research", "strategy", "content", "technical"];
+  await Promise.all(independentTracks.map(async (role) => {
+    if (fromStep <= getRoleIndex(role)) {
+      await runRole(role);
+    }
+  }));
+
+  await runRole("ux_architecture");
+
+  const designOps = ["design_system", "accessibility"];
+  await Promise.all(designOps.map(async (role) => {
+    if (fromStep <= getRoleIndex(role)) {
+      await runRole(role);
+    }
+  }));
+
+  if (fromStep <= getRoleIndex("accessibility")) {
+    const dialoguePrompt = `${getRolePrompt("design_system", results, goal)}\n\nReview the UX architecture, design system, and accessibility outputs together. Identify any inconsistencies and produce a shared alignment summary with practical recommendations.`;
+    results.design_system_accessibility_dialogue = await executeDesignerRole({
+      role: "design_system",
+      goal,
+      projectName,
+      results,
+      send,
+      runId,
+      abortSignal,
+      improveMode,
+      baseDir,
+      overridePrompt: dialoguePrompt,
+    });
+  }
+
+  await runRole("penpot_generator");
+
+  if (fromStep <= getRoleIndex("critique")) {
+    let critiqueOutput = await runRole("critique");
+    let score = parseCritiqueScore(critiqueOutput) ?? 0;
+    let attempts = 0;
+
+    while (score < 90 && attempts < 2) {
+      attempts += 1;
+      send({ type: "info", message: `Revisando el diseño para mejorar la puntuación de crítica (intento ${attempts + 1})...` });
+      const refinementPrompt = `${getRolePrompt("critique", results, goal)}\n\nThe previous critique scored ${score}/100. Revise the critique, address the issues, and provide a stronger set of recommendations. End with "Score: <number>/100".`;
+      critiqueOutput = await runRole("critique", refinementPrompt);
+      score = parseCritiqueScore(critiqueOutput) ?? score;
+      results.critique = critiqueOutput;
+    }
+
+    if (score < 90) {
+      send({ type: "warning", message: `La crítica final se quedó en ${score}/100. El código React se generará con las advertencias actuales.` });
+    }
+  }
+
+  await runRole("react_agent");
+
+  try {
+    const previousGoal = `# Goal: ${goal}\n\n# Product Designer Hybrid Pipeline\n\n`;
+    const fullContent = DESIGNER_PIPELINE.order.map((r, stepIdx) => `## ${stepIdx + 1}. ${DESIGNER_PIPELINE.sectionTitles[r]}\n${results[r] || ""}\n`).join("\n");
+    fs.mkdirSync(path.dirname(BLACKBOARD), { recursive: true });
+    fs.writeFileSync(BLACKBOARD, `${previousGoal}${fullContent}`, "utf-8");
+  } catch {}
 }
 
 function getProjectTree(projectPath) {
@@ -419,6 +836,84 @@ async function streamOllama(model, systemPrompt, userInput, onToken, signal) {
   return full;
 }
 
+// Stream with MCP interception: detect JSON tool calls like {"tool":"penpot.create_project",...}
+async function streamOllamaWithMcp(model, systemPrompt, userInput, onToken, signal, role) {
+  const payload = {
+    model,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user",   content: userInput },
+    ],
+    stream: true,
+    options: { temperature: 0.2, repeat_penalty: 1.15, repeat_last_n: 128 },
+  };
+
+  const res = await fetch(OLLAMA_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let full = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    for (const chunkLine of decoder.decode(value, { stream: true }).split("\n")) {
+      if (!chunkLine.trim()) continue;
+      try {
+        const json = JSON.parse(chunkLine);
+        const token = json?.message?.content || "";
+        if (token) {
+          full += token;
+          onToken(token);
+
+          // detect possible MCP call by searching for "\"tool\"\s*:\s*\""
+          if (full.includes('"tool"') || full.includes('"mcp_call"')) {
+            // try to extract last JSON object
+            const lastOpen = full.lastIndexOf('{');
+            const lastClose = full.indexOf('}', lastOpen);
+            if (lastOpen !== -1 && lastClose !== -1) {
+              const candidate = full.slice(lastOpen, lastClose + 1);
+              try {
+                const obj = JSON.parse(candidate);
+                if (obj && obj.tool) {
+                  // Found MCP call — perform call and inject result into memory and resume
+                  reader.cancel();
+                  // call MCP
+                  try {
+                    const [serverKey, method] = obj.tool.split('.');
+                    const payloadObj = obj.args || obj.payload || {};
+                    const mcpResult = await mcpRouter.call(serverKey, { method, ...payloadObj }, { attempts: 3 });
+                    // persist
+                    try { saveMcpOutput({ server: serverKey, key: obj.key || null, content: mcpResult.result?.body || mcpResult }); } catch (e) {}
+                    // append a short continuation prompt including the MCP outcome
+                    const continuation = `\n\n[MCP_RESULT]\nServer: ${serverKey}\nMethod: ${method}\nResult: ${typeof mcpResult.result?.body === 'string' ? mcpResult.result.body : JSON.stringify(mcpResult.result)}\n\nPlease continue the Penpot plan incorporating this result.`;
+                    // Resume generation by making a new streaming call with previous assistant content included
+                    const resumedInput = userInput + "\n\nPartial assistant output:\n" + full + continuation;
+                    const resumed = await streamOllama(model, systemPrompt, resumedInput, onToken, signal);
+                    return full + resumed;
+                  } catch (merr) {
+                    // log escalation and continue reading (or break)
+                    console.error('MCP call failed during streaming', merr?.message || merr);
+                    reader.cancel();
+                    return full;
+                  }
+                }
+              } catch (e) {
+                // not a valid JSON candidate — continue
+              }
+            }
+          }
+        }
+      } catch {}
+    }
+  }
+  return full;
+}
+
 // ── IMPROVE MODE UTILITIES ───────────────────────────────────────────
 
 const IMPROVE_IGNORE = new Set(["node_modules", ".git", "dist", "__pycache__"]);
@@ -475,7 +970,7 @@ let pipelineRunning = false;
 let pipelineAbortController = null; // para cancelar el stream de Ollama activo
 
 app.post("/api/pipeline/run-stream", async (req, res) => {
-  const { goal, projectName = "project", fromStep = 0, arqModel } = req.body;
+  const { goal, projectName = "project", fromStep = 0, arqModel, pipelineType = "codigo-secuencial" } = req.body;
   if (!goal) return res.status(400).json({ error: "goal requerido" });
 
   if (pipelineRunning) {
@@ -489,7 +984,24 @@ app.post("/api/pipeline/run-stream", async (req, res) => {
 
   const send = (obj) => res.write(JSON.stringify(obj) + "\n");
   const baseDir = VAULT_ROOT_PY;
+  const projectPath = path.join(baseDir, projectName);
   const runId = metrics.start(goal, projectName, req.user?.username || "anonymous");
+  const resolvedPipeline = pipelineType || "codigo-secuencial";
+
+  if (resolvedPipeline === "product-designer-hybrid") {
+    await runProductDesignerPipeline({
+      goal,
+      projectName,
+      fromStep,
+      send,
+      baseDir,
+      runId,
+      abortSignal: pipelineAbortController?.signal,
+    });
+    metrics.finish(runId, "done");
+    send({ type: "done", projectPath: projectName });
+    return;
+  }
 
   // Si reanudamos, intentar recuperar contexto previo del blackboard
   let orqResult = "", arqResult = "", impResult = "";
@@ -525,10 +1037,12 @@ app.post("/api/pipeline/run-stream", async (req, res) => {
     if (fromStep <= 0) {
       send({ type: "step_start", label: STEP_LABELS.orquestador, model: AGENT_RULES.orquestador.model, color: STEP_COLORS.orquestador, role: "orquestador" });
       const t1 = Date.now(); let orqTokens = 0;
-      const orqPrompt = loadRule("orquestador") + "\n\nINSTRUCCIÓN: Descompón la siguiente tarea en requerimientos claros. Sé directo.";
+      const memoryContext = buildMemoryPrompt({ goal, role: "orquestador", projectName, previousText: "" });
+      const orqPrompt = `${memoryContext}${loadRule("orquestador")}\n\nINSTRUCCIÓN: Descompón la siguiente tarea en requerimientos claros. Sé directo.`;
       orqResult = await streamOllama(AGENT_RULES.orquestador.model, orqPrompt, goal, (t) => { send({ type: "token", token: t }); orqTokens += t.length; }, pipelineAbortController?.signal);
       metrics.recordStep(runId, "orquestador", AGENT_RULES.orquestador.model, Date.now() - t1, orqTokens);
       send({ type: "step_done", role: "orquestador" });
+      storeAgentMemory({ role: "orquestador", content: orqResult, goal, projectName });
       // Persistir progreso
       fs.mkdirSync(path.dirname(BLACKBOARD), { recursive: true });
       fs.writeFileSync(BLACKBOARD, `# Goal: ${goal}\n\n## 1. Plan del Orquestador\n${orqResult}\n`, "utf-8");
@@ -544,12 +1058,14 @@ app.post("/api/pipeline/run-stream", async (req, res) => {
       const arqSys = improveMode
         ? loadRule("arquitectura") + "\n\nMODO OPTIMIZACIÓN: El proyecto YA TIENE código existente. Diseña SOLO los cambios necesarios. Indica qué archivos se modifican, añaden o eliminan. NUNCA escribas bloques de código."
         : loadRule("arquitectura");
+      const memoryContext = buildMemoryPrompt({ goal, role: "arquitectura", projectName, previousText: orqResult });
       const arqInput = improveMode
-        ? `Plan del Orquestador:\n${orqResult}\n\nEstructura actual del directorio '${projectName}/':\n${tree}\n\nContenido de archivos existentes (resumen):\n${getProjectFiles(projectPath, 6000)}`
-        : `Plan del Orquestador:\n${orqResult}\n\nEstructura actual del directorio '${projectName}/':\n${tree}`;
+        ? `${memoryContext}Plan del Orquestador:\n${orqResult}\n\nEstructura actual del directorio '${projectName}/':\n${tree}\n\nContenido de archivos existentes (resumen):\n${getProjectFiles(projectPath, 6000)}`
+        : `${memoryContext}Plan del Orquestador:\n${orqResult}\n\nEstructura actual del directorio '${projectName}/':\n${tree}`;
       arqResult = await streamOllama(resolvedArqModel, arqSys, arqInput, (t) => { send({ type: "token", token: t }); arqTokens += t.length; }, pipelineAbortController?.signal);
       metrics.recordStep(runId, "arquitectura", resolvedArqModel, Date.now() - t2, arqTokens);
       send({ type: "step_done", role: "arquitectura" });
+      storeAgentMemory({ role: "arquitectura", content: arqResult, goal, projectName });
       // Persistir progreso
       try {
         const prev = fs.readFileSync(BLACKBOARD, "utf-8");
@@ -566,12 +1082,14 @@ app.post("/api/pipeline/run-stream", async (req, res) => {
       const impSys = improveMode
         ? loadRule("implementacion").replace("<proyecto>", projectName) + "\n\nMODO OPTIMIZACIÓN: MODIFICA o EXTIENDE los archivos existentes. Preserva la lógica no afectada."
         : loadRule("implementacion").replace("<proyecto>", projectName);
+      const memoryContext = buildMemoryPrompt({ goal, role: "implementacion", projectName, previousText: arqResult });
       const impInput = improveMode
-        ? `Arquitectura:\n${arqResult}\n\nContenido de archivos existentes (resumen):\n${getProjectFiles(projectPath, 4000)}`
-        : `Arquitectura:\n${arqResult}`;
+        ? `${memoryContext}Arquitectura:\n${arqResult}\n\nContenido de archivos existentes (resumen):\n${getProjectFiles(projectPath, 4000)}`
+        : `${memoryContext}Arquitectura:\n${arqResult}`;
       impResult = await streamOllama(AGENT_RULES.implementacion.model, impSys, impInput, (t) => { send({ type: "token", token: t }); impTokens += t.length; }, pipelineAbortController?.signal);
       metrics.recordStep(runId, "implementacion", AGENT_RULES.implementacion.model, Date.now() - t3, impTokens);
       send({ type: "step_done", role: "implementacion" });
+      storeAgentMemory({ role: "implementacion", content: impResult, goal, projectName });
 
       const saved = extractAndSaveFiles(impResult, projectName, baseDir);
       if (saved.length) send({ type: "files_saved", files: saved });
@@ -591,9 +1109,11 @@ app.post("/api/pipeline/run-stream", async (req, res) => {
       send({ type: "step_start", label: STEP_LABELS.review, model: AGENT_RULES.review.model, color: STEP_COLORS.review, role: "review" });
       const t4 = Date.now(); let revTokens = 0;
       const revSys = loadRule("review");
-      const revResult = await streamOllama(AGENT_RULES.review.model, revSys, `Arquitectura:\n${arqResult}\n\nCódigo:\n${impResult}`, (t) => { send({ type: "token", token: t }); revTokens += t.length; }, pipelineAbortController?.signal);
+      const memoryContext = buildMemoryPrompt({ goal, role: "review", projectName, previousText: `${arqResult}\n\n${impResult}` });
+      const revResult = await streamOllama(AGENT_RULES.review.model, revSys, `${memoryContext}Arquitectura:\n${arqResult}\n\nCódigo:\n${impResult}`, (t) => { send({ type: "token", token: t }); revTokens += t.length; }, pipelineAbortController?.signal);
       metrics.recordStep(runId, "review", AGENT_RULES.review.model, Date.now() - t4, revTokens);
       send({ type: "step_done", role: "review" });
+      storeAgentMemory({ role: "review", content: revResult, goal, projectName });
 
       const blackboardContent = `# Goal: ${goal}\n\n# Tarea Actual / Resultado del Pipeline\n\n## 1. Plan del Orquestador\n${orqResult}\n\n## 2. Arquitectura\n${arqResult}\n\n## 3. Implementación\n${impResult}\n\n## 4. Review\n${revResult}\n`;
       fs.mkdirSync(path.dirname(BLACKBOARD), { recursive: true });

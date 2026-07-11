@@ -1,15 +1,80 @@
 import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, createContext, useContext } from "react";
 import Markdown from "react-markdown";
 import AgentBubble from "./AgentBubble.jsx";
+import ProductDesignerPipeline from "./ProductDesignerPipeline.jsx";
+import McpPanel from "./McpPanel.jsx";
 import "./Chat.css";
+
+const PIPELINE_PATTERNS = [
+  {
+    id: "codigo-secuencial",
+    label: "Codigo secuencial",
+    icon: "⚡",
+    sub: "Pipeline secuencial · 4 agentes",
+    hint: "Escribe un objetivo y los 4 agentes lo procesarán en secuencia.",
+    placeholder: "Escribe tu objetivo para el pipeline...",
+    steps: ["orquestador", "arquitectura", "implementacion", "review"],
+    stepLabels: ["Orquestador", "Arquitecto", "Implementador", "Review"],
+    stepColors: ["#7c3aed", "#0ea5e9", "#22c55e", "#eab308"],
+  },
+  {
+    id: "product-designer-hybrid",
+    label: "Product Designer Hybrid",
+    icon: "🎨",
+    sub: "Multi-agente · Research → UX → Penpot → Prototype",
+    hint: "Describe el producto a diseñar y los agentes crearán un prototipo interactivo.",
+    placeholder: "Describe el producto a diseñar...",
+    steps: [
+      "planner",
+      "research",
+      "strategy",
+      "content",
+      "technical",
+      "ux_architecture",
+      "design_system",
+      "accessibility",
+      "penpot_generator",
+      "critique",
+      "react_agent",
+    ],
+    stepLabels: [
+      "Planner",
+      "Research",
+      "Strategy",
+      "Content",
+      "Technical",
+      "UX Architecture",
+      "Design System",
+      "Accessibility",
+      "Penpot Generator",
+      "Critique",
+      "React Agent",
+    ],
+    stepColors: [
+      "#7c3aed",
+      "#0ea5e9",
+      "#22c55e",
+      "#f97316",
+      "#f59e0b",
+      "#8b5cf6",
+      "#ec4899",
+      "#22c55e",
+      "#fb7185",
+      "#ef4444",
+      "#22d3ee",
+    ],
+  },
+];
+
+function getPipelineConfig(pipelineId) {
+  return PIPELINE_PATTERNS.find((p) => p.id === pipelineId) || PIPELINE_PATTERNS[0];
+}
 
 // Contexto para inyectar errores desde componentes externos
 export const ChatErrorContext = createContext(null);
 
 let msgIdCounter = 0;
 const uid = () => ++msgIdCounter;
-
-const STEP_ORDER = ["orquestador", "arquitectura", "implementacion", "review"];
 
 const ARQ_MODES = [
   {
@@ -38,6 +103,9 @@ const ARQ_MODES = [
 ];
 
 export default function Chat() {
+  const [selectedPipeline, setSelectedPipeline] = useState("codigo-secuencial");
+  const [pipelineDropdownOpen, setPipelineDropdownOpen] = useState(false);
+  const pipelineDropdownRef = useRef(null);
   const [messages, setMessages]       = useState([]);
   const [goal, setGoal]               = useState("");
   const [projectName, setProjectName] = useState("");
@@ -52,14 +120,30 @@ export default function Chat() {
   const abortRef       = useRef(null);
   const activeAgentId  = useRef(null);
   const lastCompletedStep = useRef(-1);
-  const currentGoalRef = useRef({ goal: "", projectName: "", fromStep: 0, arqModel: ARQ_MODES[0].model });
+  const currentGoalRef = useRef({ goal: "", projectName: "", fromStep: 0, arqModel: ARQ_MODES[0].model, pipelineType: "codigo-secuencial" });
   // Resolver la promesa de selección de modo
   const arqModeResolve = useRef(null);
   const lastAgentContentByRole = useRef({});
   const lastSavedFilesByRole = useRef({});
   const activeAgentRole = useRef(null);
 
+  const getCurrentPipeline = () => {
+    const activeId = currentGoalRef.current.pipelineType || selectedPipeline;
+    return getPipelineConfig(activeId);
+  };
+
   const injectError = useContext(ChatErrorContext);
+
+  // Close pipeline dropdown on outside click
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (pipelineDropdownRef.current && !pipelineDropdownRef.current.contains(e.target)) {
+        setPipelineDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Registrar la función de inyección en el contexto
   useEffect(() => {
@@ -133,6 +217,7 @@ export default function Chat() {
             projectName: state.projectName,
             nextStep: state.nextStep,
             goal: state.goal || null,
+            pipelineType: state.pipelineType || "codigo-secuencial",
           }]);
           setPhase("ask_resume");
         }
@@ -189,19 +274,22 @@ export default function Chat() {
 
   function handleResumeAccept(msg) {
     if (running) return;
+    const currentPipeline = getCurrentPipeline();
     // Si hay un nextStep definido, reanudar directo; si es "Iterar", mostrar selector de paso
     if (msg.nextStep != null) {
       setMessages((m) => m.map((m2) => m2.type === "resume_prompt" ? { ...m2, resolved: true } : m2));
       const proj = msg.projectName || "project";
       const recoveredGoal = msg.goal || "(reanudando)";
-      pushUser(`▶ Reanudar tarea anterior desde paso ${msg.nextStep + 1}/4`);
+      const pipelineId = msg.pipelineType || currentPipeline.id;
+      const pipelineConfig = getPipelineConfig(pipelineId);
+      pushUser(`▶ Reanudar tarea anterior desde paso ${msg.nextStep + 1}/${pipelineConfig.steps.length}`);
       setPhase("running");
-      currentGoalRef.current = { goal: recoveredGoal, projectName: proj, fromStep: msg.nextStep, arqModel: ARQ_MODES[0].model };
-      runPipeline(recoveredGoal, proj, msg.nextStep, ARQ_MODES[0].model);
+      currentGoalRef.current = { goal: recoveredGoal, projectName: proj, fromStep: msg.nextStep, arqModel: ARQ_MODES[0].model, pipelineType: pipelineId };
+      runPipeline(recoveredGoal, proj, msg.nextStep, ARQ_MODES[0].model, pipelineId);
     } else {
       // Iterar: mostrar selector de paso
-      lastCompletedStep.current = STEP_ORDER.length - 1;
-      currentGoalRef.current = { goal: msg.goal || "(reanudando)", projectName: msg.projectName || "project", fromStep: 0, arqModel: ARQ_MODES[0].model };
+      lastCompletedStep.current = getCurrentPipeline().steps.length - 1;
+      currentGoalRef.current = { goal: msg.goal || "(reanudando)", projectName: msg.projectName || "project", fromStep: 0, arqModel: ARQ_MODES[0].model, pipelineType: getCurrentPipeline().id };
       pushStepSelect(msg.id);
     }
   }
@@ -212,7 +300,7 @@ export default function Chat() {
     setPhase("idle");
   }
 
-  async function runPipeline(userGoal, projName, fromStep = 0, arqModel = null) {
+  async function runPipeline(userGoal, projName, fromStep = 0, arqModel = null, pipelineType = null) {
     setRunning(true);
     setPaused(false);
     lastCompletedStep.current = fromStep - 1;
@@ -221,8 +309,10 @@ export default function Chat() {
       lastSavedFilesByRole.current = {};
     }
 
-    if (fromStep === 0) pushInfo("Iniciando pipeline · 4 agentes en secuencia");
-    else pushInfo(`▶ Reanudando desde paso ${fromStep + 1}/4 · ${STEP_ORDER[fromStep]}`);
+    const resolvedPipeline = pipelineType || currentGoalRef.current.pipelineType || selectedPipeline;
+    const pipelineConfig = getPipelineConfig(resolvedPipeline);
+    if (fromStep === 0) pushInfo(`Iniciando ${pipelineConfig.label} · ${pipelineConfig.sub}`);
+    else pushInfo(`▶ Reanudando desde paso ${fromStep + 1}/${pipelineConfig.steps.length} · ${pipelineConfig.stepLabels[fromStep]}`);
 
     try {
       const abort = new AbortController();
@@ -230,18 +320,19 @@ export default function Chat() {
 
       // Si vamos a pasar por arquitectura y no tenemos modelo, preguntar
       let resolvedArqModel = arqModel;
-      if (fromStep <= 1 && !resolvedArqModel) {
+      const requiresArqMode = resolvedPipeline === "codigo-secuencial";
+      if (fromStep <= 1 && !resolvedArqModel && requiresArqMode) {
         setRunning(false); // pausar visualmente mientras elige
         resolvedArqModel = await askArqMode();
         setRunning(true);
       }
 
-      currentGoalRef.current = { goal: userGoal, projectName: projName, fromStep, arqModel: resolvedArqModel };
+      currentGoalRef.current = { goal: userGoal, projectName: projName, fromStep, arqModel: resolvedArqModel, pipelineType: resolvedPipeline };
 
       const res = await fetch("/api/pipeline/run-stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal: userGoal, projectName: projName, fromStep, arqModel: resolvedArqModel }),
+        body: JSON.stringify({ goal: userGoal, projectName: projName, fromStep, arqModel: resolvedArqModel, pipelineType: resolvedPipeline }),
         signal: abort.signal,
       });
 
@@ -274,7 +365,8 @@ export default function Chat() {
             } else if (event.type === "token") {
               appendToken(event.token);
             } else if (event.type === "step_done") {
-              lastCompletedStep.current = STEP_ORDER.indexOf(event.role);
+              const currentPipeline = getCurrentPipeline();
+              lastCompletedStep.current = currentPipeline.steps.indexOf(event.role);
             } else if (event.type === "files_saved") {
               // Marcar archivos guardados en el mensaje del agente activo
               const savedId = activeAgentId.current;
@@ -307,8 +399,9 @@ export default function Chat() {
     } catch (err) {
       if (err.name !== "AbortError") {
         pushInfo(`✗ ${err.message}`);
+        const currentPipeline = getCurrentPipeline();
         const nextStep = lastCompletedStep.current + 1;
-        if (nextStep < STEP_ORDER.length) {
+        if (nextStep < currentPipeline.steps.length) {
           currentGoalRef.current = { ...currentGoalRef.current, fromStep: nextStep };
           setPaused(true);
         }
@@ -417,11 +510,14 @@ export default function Chat() {
         body: JSON.stringify({ commands: msg.commands, projectName: msg.projectName }),
       });
       const { results } = await r.json();
-      const output = results.map((res) =>
-        res.ok
-          ? `✓ \`${res.cmd}\`${res.output ? `\n\`\`\`\n${res.output}\n\`\`\`` : ""}`
-          : `✗ \`${res.cmd}\`\n\`\`\`\n${res.error}\n\`\`\``
-      ).join("\n\n");
+      const output = results.map((res) => {
+        if (res.ok) {
+          const successMessage = `✓ \`${res.cmd}\``;
+          const outputDetails = res.output ? `\n\`\`\`\n${res.output}\n\`\`\`` : "";
+          return successMessage + outputDetails;
+        }
+        return `✗ \`${res.cmd}\`\n\`\`\`\n${res.error}\n\`\`\``;
+      }).join("\n\n");
       appendToken(output || "Sin output.");
     } catch (err) {
       appendToken(`✗ ${err.message}`);
@@ -463,7 +559,7 @@ export default function Chat() {
       pushUser(projName);
       setProjectName("");
       setPhase("running");
-      await runPipeline(pendingGoal, projName, 0, null);
+      await runPipeline(pendingGoal, projName, 0, null, selectedPipeline);
     } else if (phase === "ask_project_exec") {
       const projName = trimmed || "project";
       pushUser(projName);
@@ -488,12 +584,13 @@ export default function Chat() {
     activeAgentId.current = null;
     activeAgentRole.current = null;
     setActiveAgentIdState(null);
+    const currentPipeline = getCurrentPipeline();
     const nextStep = lastCompletedStep.current + 1;
     setRunning(false);
     setPhase("idle");
-    if (nextStep < STEP_ORDER.length) {
+    if (nextStep < currentPipeline.steps.length) {
       currentGoalRef.current = { ...currentGoalRef.current, fromStep: nextStep };
-      pushInfo(`⏸ Pausado · paso ${nextStep + 1}/4 · ${STEP_ORDER[nextStep]}`);
+      pushInfo(`⏸ Pausado · paso ${nextStep + 1}/${currentPipeline.steps.length} · ${currentPipeline.stepLabels[nextStep]}`);
       pushStopPrompt(nextStep);
     }
   }
@@ -504,11 +601,12 @@ export default function Chat() {
     activeAgentRole.current = null;
     setActiveAgentIdState(null);
     arqModeResolve.current = null;
+    const currentPipeline = getCurrentPipeline();
     const nextStep = lastCompletedStep.current + 1;
     setRunning(false);
     setPhase("idle");
     pushInfo("■ Pipeline detenido.");
-    if (nextStep < STEP_ORDER.length) {
+    if (nextStep < currentPipeline.steps.length) {
       currentGoalRef.current = { ...currentGoalRef.current, fromStep: nextStep };
       pushStopPrompt(nextStep);
     } else {
@@ -518,7 +616,7 @@ export default function Chat() {
 
   // Muestra la burbuja de selección de paso y espera elección
   function pushStepSelect(originMsgId) {
-    const { goal: g, projectName: p, arqModel: am } = currentGoalRef.current;
+    const { goal: g, projectName: p, arqModel: am, pipelineType } = currentGoalRef.current;
     const completedIdx = lastCompletedStep.current;
     setMessages((m) => [
       ...m.map((m2) => m2.id === originMsgId ? { ...m2, resolved: true } : m2),
@@ -528,6 +626,7 @@ export default function Chat() {
         goal: g,
         projectName: p,
         arqModel: am,
+        pipelineType,
         completedIdx,
         originMsgId,
       },
@@ -555,19 +654,27 @@ export default function Chat() {
   function handleStepSelect(msg, stepIdx) {
     if (running) return;
     setMessages((m) => m.map((m2) => m2.id === msg.id ? { ...m2, resolved: true } : m2));
-    const { goal: g, projectName: p, arqModel: am } = msg;
-    pushUser(`↺ Iterar desde paso ${stepIdx + 1}/4 · ${STEP_ORDER[stepIdx]}`);
-    currentGoalRef.current = { goal: g, projectName: p, fromStep: stepIdx, arqModel: am };
+    const { goal: g, projectName: p, arqModel: am, pipelineType } = msg;
+    const pipelineConfig = getPipelineConfig(pipelineType || currentGoalRef.current.pipelineType || selectedPipeline);
+    pushUser(`↺ Iterar desde paso ${stepIdx + 1}/${pipelineConfig.steps.length} · ${pipelineConfig.stepLabels[stepIdx]}`);
+    currentGoalRef.current = {
+      goal: g,
+      projectName: p,
+      fromStep: stepIdx,
+      arqModel: am,
+      pipelineType: pipelineType || currentGoalRef.current.pipelineType || selectedPipeline,
+    };
     setPhase("running");
-    runPipeline(g, p, stepIdx, am);
+    runPipeline(g, p, stepIdx, am, pipelineType || currentGoalRef.current.pipelineType || selectedPipeline);
   }
 
   function handleStopPromptResume(msg) {
     if (running) return;
     setMessages((m) => m.map((m2) => m2.id === msg.id ? { ...m2, resolved: true } : m2));
-    const { goal: g, projectName: p, fromStep: s, arqModel: am } = currentGoalRef.current;
-    pushUser(`▶ Reanudar desde paso ${s + 1}/4 · ${STEP_ORDER[s]}`);
-    runPipeline(g, p, s, am);
+    const { goal: g, projectName: p, fromStep: s, arqModel: am, pipelineType } = currentGoalRef.current;
+    const pipelineConfig = getPipelineConfig(pipelineType || selectedPipeline);
+    pushUser(`▶ Reanudar desde paso ${s + 1}/${pipelineConfig.steps.length} · ${pipelineConfig.stepLabels[s]}`);
+    runPipeline(g, p, s, am, pipelineType);
   }
 
   function handleStopPromptIterate(msg) {
@@ -594,20 +701,71 @@ export default function Chat() {
 
   const inputValue   = (phase === "ask_project" || phase === "ask_project_exec") ? projectName : goal;
   const setInputValue = (phase === "ask_project" || phase === "ask_project_exec") ? setProjectName : setGoal;
+  const activePipeline = PIPELINE_PATTERNS.find((p) => p.id === selectedPipeline) || PIPELINE_PATTERNS[0];
   const placeholder  = phase === "ask_project" || phase === "ask_project_exec"
     ? "Nombre de carpeta (vacío = 'project')..."
-    : "Escribe tu objetivo para el pipeline...";
+    : activePipeline.placeholder;
 
   return (
     <div className="chat">
       <div className="chat-header">
         <span className="chat-title">⬡ ORQUESTADOR</span>
-        <span className="chat-sub">Pipeline secuencial · 4 agentes</span>
+
+        {/* Pipeline pattern dropdown */}
+        <div className="chat-pipeline-selector" ref={pipelineDropdownRef}>
+          <button
+            id="chat-pipeline-dropdown-btn"
+            className="chat-pipeline-btn"
+            onClick={() => setPipelineDropdownOpen((v) => !v)}
+            aria-haspopup="listbox"
+            aria-expanded={pipelineDropdownOpen}
+          >
+            <span className="chat-pipeline-icon">{activePipeline.icon}</span>
+            <span className="chat-pipeline-label">{activePipeline.label}</span>
+            <span className={`chat-pipeline-chevron ${pipelineDropdownOpen ? "open" : ""}`}>▾</span>
+          </button>
+
+          {pipelineDropdownOpen && (
+            <div className="chat-pipeline-menu" role="listbox">
+              {PIPELINE_PATTERNS.map((pattern) => (
+                <button
+                  key={pattern.id}
+                  id={`chat-pipeline-option-${pattern.id}`}
+                  className={`chat-pipeline-item ${selectedPipeline === pattern.id ? "selected" : ""}`}
+                  role="option"
+                  aria-selected={selectedPipeline === pattern.id}
+                  onClick={() => {
+                    setSelectedPipeline(pattern.id);
+                    setPipelineDropdownOpen(false);
+                  }}
+                >
+                  <span className="chat-pi-icon">{pattern.icon}</span>
+                  <div className="chat-pi-text">
+                    <span className="chat-pi-label">{pattern.label}</span>
+                    <span className="chat-pi-sub">{pattern.sub}</span>
+                  </div>
+                  {selectedPipeline === pattern.id && <span className="chat-pi-check">✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <span className="chat-sub">{activePipeline.sub}</span>
+        <div style={{ marginLeft: 12 }}>
+          <McpPanel />
+        </div>
       </div>
 
       <div className="messages" ref={messagesRef}>
-        {messages.length === 0 && (
-          <p className="hint">Escribe un objetivo y los 4 agentes lo procesarán en secuencia.</p>
+        {messages.length === 0 && selectedPipeline === "product-designer-hybrid" && (
+          <div className="pipeline-diagram-preview">
+            <p className="hint" style={{ marginTop: 0, marginBottom: 16 }}>{activePipeline.hint}</p>
+            <ProductDesignerPipeline isRunning={false} activeStageId={null} />
+          </div>
+        )}
+        {messages.length === 0 && selectedPipeline === "codigo-secuencial" && (
+          <p className="hint">{activePipeline.hint}</p>
         )}
         {messages.map((msg) => {
           if (msg.type === "info") return (
@@ -641,23 +799,25 @@ export default function Chat() {
               />
             );
           }
-          if (msg.type === "stop_prompt" && !msg.resolved) return (
-            <div key={msg.id} className="msg agent">
-              <span className="msg-who" style={{ color: "#f97316" }}>
-                ⬡ Orquestador · pipeline interrumpido
-              </span>
-              <div className="msg-body arq-select" style={{ borderLeftColor: "#f97316" }}>
-                <p className="arq-select-label">
-                  El pipeline fue detenido.
-                  {msg.nextStep < STEP_ORDER.length && <> Siguiente paso pendiente: <strong>{STEP_ORDER[msg.nextStep]}</strong> ({msg.nextStep + 1}/4)</>}
-                  {msg.projectName && <> · proyecto: <strong>{msg.projectName}</strong></>}
-                </p>
-                <div className="arq-select-options">
-                  <button className="arq-option" onClick={() => handleStopPromptResume(msg)}>
-                    <span className="arq-option-icon">▶</span>
-                    <span className="arq-option-label">Reanudar</span>
-                    <span className="arq-option-desc">continuar desde paso {msg.nextStep + 1}/4</span>
-                  </button>
+          if (msg.type === "stop_prompt" && !msg.resolved) {
+            const currentPipeline = getCurrentPipeline();
+            return (
+              <div key={msg.id} className="msg agent">
+                <span className="msg-who" style={{ color: "#f97316" }}>
+                  ⬡ Orquestador · pipeline interrumpido
+                </span>
+                <div className="msg-body arq-select" style={{ borderLeftColor: "#f97316" }}>
+                  <p className="arq-select-label">
+                    El pipeline fue detenido.
+                    {msg.nextStep < currentPipeline.steps.length && <> Siguiente paso pendiente: <strong>{currentPipeline.stepLabels[msg.nextStep]}</strong> ({msg.nextStep + 1}/{currentPipeline.steps.length})</>}
+                    {msg.projectName && <> · proyecto: <strong>{msg.projectName}</strong></>}
+                  </p>
+                  <div className="arq-select-options">
+                    <button className="arq-option" onClick={() => handleStopPromptResume(msg)}>
+                      <span className="arq-option-icon">▶</span>
+                      <span className="arq-option-label">Reanudar</span>
+                      <span className="arq-option-desc">continuar desde paso {msg.nextStep + 1}/{currentPipeline.steps.length}</span>
+                    </button>
                   <button className="arq-option" onClick={() => handleStopPromptIterate(msg)}>
                     <span className="arq-option-icon">↺</span>
                     <span className="arq-option-label">Iterar</span>
@@ -672,43 +832,46 @@ export default function Chat() {
               </div>
             </div>
           );
-          if (msg.type === "resume_prompt" && !msg.resolved) return (
-            <div key={msg.id} className="msg agent">
-              <span className="msg-who" style={{ color: "#7c3aed" }}>
-                ⬡ Orquestador · tarea pendiente detectada
-              </span>
-              <div className="msg-body arq-select" style={{ borderLeftColor: "#7c3aed" }}>
-                <p className="arq-select-label">
-                  Hay una tarea previa en el blackboard.
-                  Fases completadas: <strong>{msg.completed.join(", ")}</strong>
-                  {msg.projectName && <> · proyecto: <strong>{msg.projectName}</strong></>}
-                </p>
-                <div className="arq-select-options">
-                  {msg.nextStep != null && (
-                    <button className="arq-option" onClick={() => handleResumeAccept(msg)}>
-                      <span className="arq-option-icon">▶</span>
-                      <span className="arq-option-label">Reanudar</span>
-                      <span className="arq-option-desc">continuar desde paso {msg.nextStep + 1}/4</span>
+          }
+          if (msg.type === "resume_prompt" && !msg.resolved) {
+            const currentPipeline = getCurrentPipeline();
+            return (
+              <div key={msg.id} className="msg agent">
+                <span className="msg-who" style={{ color: "#7c3aed" }}>
+                  ⬡ Orquestador · tarea pendiente detectada
+                </span>
+                <div className="msg-body arq-select" style={{ borderLeftColor: "#7c3aed" }}>
+                  <p className="arq-select-label">
+                    Hay una tarea previa en el blackboard.
+                    Fases completadas: <strong>{msg.completed.join(", ")}</strong>
+                    {msg.projectName && <> · proyecto: <strong>{msg.projectName}</strong></>}
+                  </p>
+                  <div className="arq-select-options">
+                    {msg.nextStep != null && (
+                      <button className="arq-option" onClick={() => handleResumeAccept(msg)}>
+                        <span className="arq-option-icon">▶</span>
+                        <span className="arq-option-label">Reanudar</span>
+                        <span className="arq-option-desc">continuar desde paso {msg.nextStep + 1}/{currentPipeline.steps.length}</span>
+                      </button>
+                    )}
+                    <button className="arq-option" onClick={() => handleResumeAccept({ ...msg, nextStep: null })}>
+                      <span className="arq-option-icon">↺</span>
+                      <span className="arq-option-label">Iterar</span>
+                      <span className="arq-option-desc">elegir desde qué paso</span>
                     </button>
-                  )}
-                  <button className="arq-option" onClick={() => handleResumeAccept({ ...msg, nextStep: null })}>
-                    <span className="arq-option-icon">↺</span>
-                    <span className="arq-option-label">Iterar</span>
-                    <span className="arq-option-desc">elegir desde qué paso</span>
-                  </button>
-                  <button className="arq-option" onClick={handleResumeDecline}>
-                    <span className="arq-option-icon">✕</span>
-                    <span className="arq-option-label">Nueva tarea</span>
-                    <span className="arq-option-desc">ignorar y empezar de cero</span>
-                  </button>
+                    <button className="arq-option" onClick={handleResumeDecline}>
+                      <span className="arq-option-icon">✕</span>
+                      <span className="arq-option-label">Nueva tarea</span>
+                      <span className="arq-option-desc">ignorar y empezar de cero</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          );
+            );
+          }
           if (msg.type === "step_select" && !msg.resolved) {
-            const STEP_COLORS_MAP = ["#7c3aed", "#0ea5e9", "#22c55e", "#eab308"];
-            const STEP_ICONS = ["①", "②", "③", "④"];
-            const STEP_NAMES = ["Orquestador", "Arquitecto", "Implementador", "Review"];
+            const currentPipeline = getPipelineConfig(msg.pipelineType || currentGoalRef.current.pipelineType || selectedPipeline);
+            const STEP_ICONS = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪"];
             return (
               <div key={msg.id} className="msg agent">
                 <span className="msg-who" style={{ color: "#f97316" }}>
@@ -720,17 +883,17 @@ export default function Chat() {
                     {msg.projectName && <> · proyecto: <strong>{msg.projectName}</strong></>}
                   </p>
                   <div className="arq-select-options step-select-options">
-                    {STEP_ORDER.map((role, idx) => {
+                    {currentPipeline.steps.map((role, idx) => {
                       const done = idx <= msg.completedIdx;
                       return (
                         <button
                           key={role}
                           className={`arq-option step-option${done ? " step-done" : ""}`}
                           onClick={() => handleStepSelect(msg, idx)}
-                          style={{ borderColor: done ? STEP_COLORS_MAP[idx] : undefined }}
+                          style={{ borderColor: done ? currentPipeline.stepColors[idx] : undefined }}
                         >
-                          <span className="arq-option-icon" style={{ color: STEP_COLORS_MAP[idx] }}>{STEP_ICONS[idx]}</span>
-                          <span className="arq-option-label">{STEP_NAMES[idx]}</span>
+                          <span className="arq-option-icon" style={{ color: currentPipeline.stepColors[idx] }}>{STEP_ICONS[idx] || idx + 1}</span>
+                          <span className="arq-option-label">{currentPipeline.stepLabels[idx]}</span>
                           <span className="arq-option-desc">{done ? "✓ completado" : "pendiente"}</span>
                         </button>
                       );

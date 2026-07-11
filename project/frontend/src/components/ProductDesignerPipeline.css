@@ -1,0 +1,195 @@
+.pdp-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 8px 0 4px;
+}
+
+/* ─── Pipeline column ─── */
+.pdp-pipeline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  max-width: 640px;
+}
+
+/* ─── Rows ─── */
+.pdp-row {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.pdp-row-parallel .pdp-parallel-group,
+.pdp-row-decision .pdp-decision-group {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* ─── Nodes ─── */
+.pdp-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-dim);
+  cursor: default;
+  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s, background 0.2s;
+  user-select: none;
+}
+
+.pdp-node:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--node-color, #7c3aed) 8%, var(--surface));
+}
+
+/* Sizes */
+.pdp-node-lg {
+  padding: 12px 24px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  min-width: 220px;
+  justify-content: center;
+  border-color: color-mix(in srgb, var(--node-color, #7c3aed) 40%, var(--border));
+}
+
+.pdp-node-md {
+  padding: 9px 18px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 200px;
+  justify-content: center;
+}
+
+.pdp-node-sm {
+  padding: 7px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  min-width: 140px;
+  justify-content: center;
+}
+
+/* Active (running) state */
+.pdp-node-active {
+  color: var(--text) !important;
+  background: color-mix(in srgb, var(--node-color, #7c3aed) 15%, var(--surface)) !important;
+  animation: pdp-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pdp-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.65; }
+}
+
+/* Hovered */
+.pdp-node-hovered {
+  color: var(--text);
+}
+
+/* Decision nodes */
+.pdp-node-decision {
+  border-radius: 6px;
+}
+
+/* Pulse ring for active node */
+.pdp-node-pulse {
+  position: absolute;
+  inset: -4px;
+  border-radius: 10px;
+  border: 1px solid var(--node-color, #7c3aed);
+  animation: pdp-ring 1.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pdp-ring {
+  0% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.12); }
+}
+
+.pdp-node-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.pdp-node-label {
+  white-space: nowrap;
+}
+
+.pdp-node-loop-tag {
+  font-size: 10px;
+  background: color-mix(in srgb, var(--node-color, #eab308) 25%, transparent);
+  color: var(--node-color, #eab308);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 4px;
+}
+
+/* ─── Connectors ─── */
+.pdp-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  height: 28px;
+}
+
+.pdp-connector-line {
+  width: 1px;
+  flex: 1;
+  background: var(--border);
+}
+
+.pdp-connector-arrow {
+  font-size: 9px;
+  color: var(--text-dim);
+  line-height: 1;
+  margin-top: -2px;
+}
+
+/* ─── Loop back label ─── */
+.pdp-loop-label {
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.pdp-loop-badge {
+  font-size: 10px;
+  color: var(--text-dim);
+  background: color-mix(in srgb, #eab308 10%, transparent);
+  border: 1px solid color-mix(in srgb, #eab308 25%, transparent);
+  border-radius: 20px;
+  padding: 3px 10px;
+  letter-spacing: 0.3px;
+}
+
+/* ─── Tooltip ─── */
+.pdp-tooltip {
+  position: absolute;
+  right: 0;
+  top: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 200px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.pdp-tooltip-icon { font-size: 18px; flex-shrink: 0; }
+.pdp-tooltip-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.pdp-tooltip-desc  { font-size: 10px; color: var(--text-dim); line-height: 1.4; }
