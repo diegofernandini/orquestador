@@ -121,6 +121,52 @@ export class McpRouter {
     let lastErr = null;
     const server = this.config.mcpServers[serverKey];
     if (!server) throw new Error(`Unknown MCP server: ${serverKey}`);
+    
+    // Special handling for penpot design_spec export (local operation)
+    if (serverKey === "penpot" && payload.method === "design_spec") {
+      try {
+        if (payload.action === "export_spec") {
+          const persist = opts.persist !== false;
+          const specData = payload.data || payload;
+          const timestamp = new Date().toISOString().replace(/[:.]/g, "-").split("Z")[0];
+          const filename = `design_spec_${timestamp}.json`;
+
+          // Ephemeral/MCP mode: return the spec to the caller without writing penpot_exports/
+          if (!persist) {
+            return {
+              server: serverKey,
+              result: {
+                ok: true,
+                message: "Design specification returned (not written to disk)",
+                body: JSON.stringify({ success: true, file: filename, persist: false, data: specData }),
+              },
+            };
+          }
+
+          const filepath = path.join(__dirname, "../penpot_exports", filename);
+          const dir = path.dirname(filepath);
+          if (!fs.existsSync(dir)) {
+            fs.mkdirSync(dir, { recursive: true });
+          }
+          fs.writeFileSync(filepath, JSON.stringify(specData, null, 2));
+
+          return {
+            server: serverKey,
+            result: {
+              ok: true,
+              message: `Design specification exported to ${filename}`,
+              filepath,
+              body: JSON.stringify({ success: true, file: filename, path: filepath }),
+            },
+          };
+        }
+      } catch (e) {
+        console.error("[mcpRouter] Failed to export design spec:", e.message);
+        throw e;
+      }
+    }
+    
+    // Normal HTTP/CLI MCP calls
     for (let i = 0; i < attempts; i++) {
       try {
         if (server.type === "http") {

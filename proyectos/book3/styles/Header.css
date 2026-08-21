@@ -1,0 +1,139 @@
+.header {
+  background-color: #FFFFFF;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  padding: 16px 24px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.logo {
+  flex: 1;
+}
+
+.logo-link {
+  text-decoration: none;
+  color: #212529;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.search-container {
+  position: relative;
+  margin: 0 16px;
+}
+
+.search-toggle {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.search-toggle:hover {
+  background: #E9ECEF;
+}
+
+.search-input-wrapper {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  width: 300px;
+  z-index: 10;
+}
+
+.search-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #E9ECEF;
+  border-radius: 4px;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+}
+
+.accessibility-controls {
+  position: relative;
+  margin-left: 16px;
+}
+
+.accessibility-toggle {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.accessibility-toggle:hover {
+  background: #E9ECEF;
+}
+
+.accessibility-menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  background: #FFFFFF;
+  border: 1px solid #E9ECEF;
+  border-radius: 4px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  padding: 12px;
+  min-width: 200px;
+  z-index: 10;
+}
+
+.accessibility-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  margin-bottom: 4px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.accessibility-option:hover {
+  background: #E9ECEF;
+}
+
+.main-nav {
+  flex: 1;
+  text-align: right;
+}
+
+.nav-list {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.nav-item {
+  margin-left: 24px;
+}
+
+.nav-link {
+  text-decoration: none;
+  color: #212529;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.nav-link:hover {
+  color: #007BFF;
+}

@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, cr
 import Markdown from "react-markdown";
 import AgentBubble from "./AgentBubble.jsx";
 import ProductDesignerPipeline from "./ProductDesignerPipeline.jsx";
-import McpPanel from "./McpPanel.jsx";
 import "./Chat.css";
 
 const PIPELINE_PATTERNS = [
@@ -752,9 +751,6 @@ export default function Chat() {
         </div>
 
         <span className="chat-sub">{activePipeline.sub}</span>
-        <div style={{ marginLeft: 12 }}>
-          <McpPanel />
-        </div>
       </div>
 
       <div className="messages" ref={messagesRef}>

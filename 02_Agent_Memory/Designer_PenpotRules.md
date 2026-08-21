@@ -18,40 +18,83 @@ Your responsibility is to turn UX architecture, design system guidance, and acce
 - Generation of MCP or JSON instructions for design tools
 
 ## Output Format
-When possible, produce one of these formats:
+Produce a complete design specification in structured JSON format that can be rendered into Penpot.
 
-1. **Structured JSON** describing screens, components, tokens, states, and content.
-2. **MCP-style instructions** with explicit commands for creating artboards, frames, components, and interactions.
+**Required JSON structure:**
 
-Example:
-
-```
+```json
 {
-  "screens": [
+  "projectName": "My Project",
+  "pages": [
     {
       "name": "Home",
-      "components": [
+      "artboards": [
         {
-          "type": "header",
-          "title": "Encuentra tu producto",
-          "actions": ["search", "notifications"]
-        },
-        {
-          "type": "card_list",
-          "items": [
-            { "title": "Producto A", "description": "..." }
+          "name": "Header",
+          "width": 1440,
+          "height": 120,
+          "x": 0,
+          "y": 0,
+          "components": [
+            {
+              "type": "text",
+              "content": "Welcome",
+              "x": 20,
+              "y": 30,
+              "fontSize": 32,
+              "fontFamily": "Inter",
+              "color": "#2563eb"
+            }
           ]
         }
       ]
     }
   ],
-  "tokens": {
-    "colorPrimary": "#2563eb",
-    "textLarge": "24px/32px",
-    "spaceMedium": "16px"
+  "designTokens": {
+    "colors": {
+      "primary": "#2563eb",
+      "secondary": "#64748b"
+    },
+    "typography": {
+      "headingLarge": "32px/40px Inter",
+      "bodyMedium": "16px/24px Inter"
+    },
+    "spacing": {
+      "small": "8px",
+      "medium": "16px",
+      "large": "32px"
+    }
+  },
+  "tool": "penpot.design_spec",
+  "args": {
+    "action": "export_spec",
+    "format": "penpot_json"
   }
 }
 ```
+
+**Post-generation:**
+After completing the design JSON, always emit an MCP export block:
+```json
+{
+  "tool": "penpot.design_spec",
+  "key": "wireframe_export_v1",
+  "args": {
+    "action": "export_spec",
+    "format": "penpot_json",
+    "data": {
+      "projectName": "...",
+      "pages": [...],
+      "designTokens": {...}
+    }
+  }
+}
+```
+
+This exports the design specification that can be:
+- Imported directly into a Penpot file
+- Rendered by automated tools
+- Versioned and tracked in the project repository
 
 ## Rules
 - Do not generate prose-only summaries.

@@ -313,3 +313,62 @@ describe("getProjectFiles", () => {
     } finally { fs.rmSync(tmp, { recursive: true }); }
   });
 });
+
+// ── INBOUND MCP SERVER ────────────────────────────────────────────────
+describe("Inbound MCP Server & Handlers", () => {
+  test("getMcpHandlers returns registered core handlers", async () => {
+    const { getMcpHandlers } = await import("./server.js");
+    const handlers = getMcpHandlers();
+    assert.ok(typeof handlers.run_pipeline === "function");
+    assert.ok(typeof handlers.get_pipeline_state === "function");
+    assert.ok(typeof handlers.reset_pipeline_lock === "function");
+    assert.ok(typeof handlers.get_blackboard === "function");
+    assert.ok(typeof handlers.chat_agent === "function");
+    assert.ok(typeof handlers.search_memory === "function");
+    assert.ok(typeof handlers.add_memory === "function");
+  });
+
+  test("get_blackboard returns blackboard content string", async () => {
+    const { getMcpHandlers } = await import("./server.js");
+    const handlers = getMcpHandlers();
+    const bb = handlers.get_blackboard();
+    assert.ok(typeof bb.content === "string");
+  });
+
+  test("get_pipeline_state and reset_pipeline_lock work", async () => {
+    const { getMcpHandlers } = await import("./server.js");
+    const handlers = getMcpHandlers();
+    const state = handlers.get_pipeline_state();
+    assert.equal(typeof state.locked, "boolean");
+
+    const reset = handlers.reset_pipeline_lock();
+    assert.equal(reset.ok, true);
+  });
+
+  test("search_memory & add_memory work via MCP handlers", async () => {
+    await withKB(async () => {
+      const { getMcpHandlers } = await import("./server.js");
+      const handlers = getMcpHandlers();
+      const addRes = handlers.add_memory({
+        type: "session",
+        title: "MCP Test",
+        content: "Testing MCP memory tool",
+        tags: ["mcp", "test"],
+      });
+      assert.equal(addRes.ok, true);
+      assert.equal(addRes.entry.title, "MCP Test");
+
+      const searchRes = handlers.search_memory({ query: "Testing MCP memory", type: "session" });
+      assert.ok(Array.isArray(searchRes.results));
+      assert.equal(searchRes.results.length, 1);
+      assert.equal(searchRes.results[0].title, "MCP Test");
+    });
+  });
+
+  test("GET /mcp endpoint responds without crashing", async () => {
+    const res = await request(app).get("/mcp");
+    // MCP Streamable HTTP might return 400/404 or 405 if unsupported GET method without session headers, but shouldn't 500
+    assert.notEqual(res.status, 500);
+  });
+});
+

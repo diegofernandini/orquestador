@@ -3800,5 +3800,131 @@
       }
     ],
     "totalDurationMs": 1002776
+  },
+  {
+    "id": "run_1783738645333",
+    "goal": "i want a book app",
+    "projectName": "book3",
+    "user": "anonymous",
+    "startedAt": "2026-07-11T02:57:25.333Z",
+    "finishedAt": "2026-07-11T03:23:12.146Z",
+    "status": "done",
+    "steps": [
+      {
+        "role": "planner",
+        "model": "qwen3:14b",
+        "durationMs": 51071,
+        "tokens": 1329
+      },
+      {
+        "role": "research",
+        "model": "gemma3:12b",
+        "durationMs": 180555,
+        "tokens": 6682
+      },
+      {
+        "role": "technical",
+        "model": "qwen3:14b",
+        "durationMs": 208001,
+        "tokens": 3860
+      },
+      {
+        "role": "strategy",
+        "model": "qwen3:14b",
+        "durationMs": 357326,
+        "tokens": 3384
+      },
+      {
+        "role": "content",
+        "model": "gemma3:12b",
+        "durationMs": 361324,
+        "tokens": 6136
+      },
+      {
+        "role": "ux_architecture",
+        "model": "qwen3:32b",
+        "durationMs": 9,
+        "tokens": 0
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 136848,
+        "tokens": 5225
+      },
+      {
+        "role": "accessibility",
+        "model": "gemma3:12b",
+        "durationMs": 282729,
+        "tokens": 7536
+      },
+      {
+        "role": "design_system",
+        "model": "gemma3:12b",
+        "durationMs": 153425,
+        "tokens": 6686
+      },
+      {
+        "role": "penpot_generator",
+        "model": "qwen3:14b",
+        "durationMs": 534952,
+        "tokens": 15496
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 4,
+        "tokens": 0
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 7,
+        "tokens": 0
+      },
+      {
+        "role": "critique",
+        "model": "deepseek",
+        "durationMs": 6,
+        "tokens": 0
+      },
+      {
+        "role": "react_agent",
+        "model": "qwen3:30b",
+        "durationMs": 155761,
+        "tokens": 8806
+      }
+    ],
+    "totalDurationMs": 1546813
+  },
+  {
+    "id": "run_1784565642132",
+    "goal": "Quiero un app para crear contenido en redes sociales",
+    "projectName": "rrss",
+    "user": "anonymous",
+    "startedAt": "2026-07-20T16:40:42.132Z",
+    "finishedAt": "2026-08-16T17:11:38.708Z",
+    "status": "aborted",
+    "steps": [
+      {
+        "role": "orquestador",
+        "model": "llama3.1",
+        "durationMs": 15219,
+        "tokens": 890
+      },
+      {
+        "role": "arquitectura",
+        "model": "qwen2.5:7b",
+        "durationMs": 19952,
+        "tokens": 1279
+      },
+      {
+        "role": "implementacion",
+        "model": "qwen2.5:32b",
+        "durationMs": 348394,
+        "tokens": 5983
+      }
+    ],
+    "totalDurationMs": 2334656576
   }
 ]
