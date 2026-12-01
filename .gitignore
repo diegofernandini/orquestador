@@ -63,3 +63,5 @@ project/backend/users.json.*
 project/backend/metrics.json
 project/backend/notification_queue.json
 project/frontend/dist/
+PoC Knowledge System/
+bookstore knowledge context.pdf
