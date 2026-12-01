@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import "./PreviewPanel.css";
 
 export default function PreviewPanel({ project, onError }) {
-  const { authFetch } = useAuth();
+  const { token, authFetch } = useAuth();
   const [running, setRunning]     = useState(false);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState(null);
@@ -31,7 +31,7 @@ export default function PreviewPanel({ project, onError }) {
 
   function startSSE(projectName) {
     if (esRef.current) esRef.current.close();
-    const es = new EventSource("/api/events");
+    const es = new EventSource(`/api/events?token=${encodeURIComponent(token || "")}`);
     esRef.current = es;
     es.addEventListener("runner:log", (e) => {
       const { project: p, line } = JSON.parse(e.data);
