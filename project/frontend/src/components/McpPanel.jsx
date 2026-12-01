@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from "react";
 import "./McpPanel.css";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function McpPanel() {
+  const { token } = useAuth();
   const [state, setState] = useState(null);
   const [health, setHealth] = useState(null);
   const [outputs, setOutputs] = useState([]);
   const [graph, setGraph] = useState(null);
 
   useEffect(() => {
-    fetch("/api/mcp/state").then((r) => r.json()).then(setState).catch(() => setState(null));
-    fetch("/api/mcp/health?server=penpot").then((r) => r.json()).then((d) => setHealth(d.health || null)).catch(() => setHealth(null));
-    fetch("/api/memory/mcp-outputs").then((r) => r.json()).then((d) => setOutputs(d.outputs || [])).catch(() => setOutputs([]));
-    fetch("/api/mcp/graph?server=penpot").then((r) => r.json()).then((d) => setGraph(d.graph || null)).catch(() => setGraph(null));
+    const headers = { Authorization: `Bearer ${token}` };
+    fetch("/api/mcp/state", { headers }).then((r) => r.json()).then(setState).catch(() => setState(null));
+    fetch("/api/mcp/health?server=penpot", { headers }).then((r) => r.json()).then((d) => setHealth(d.health || null)).catch(() => setHealth(null));
+    fetch("/api/memory/mcp-outputs", { headers }).then((r) => r.json()).then((d) => setOutputs(d.outputs || [])).catch(() => setOutputs([]));
+    fetch("/api/mcp/graph?server=penpot", { headers }).then((r) => r.json()).then((d) => setGraph(d.graph || null)).catch(() => setGraph(null));
   }, []);
 
   return (

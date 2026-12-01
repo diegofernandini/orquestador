@@ -29,6 +29,16 @@ app.use((req, res, next) => {
 app.use(cors({ origin: FRONTEND_ORIGINS }));
 app.use(express.json());
 
+app.use("/api", (req, res, next) => {
+  const publicRoutes = new Set([
+    "GET /auth/status",
+    "POST /auth/setup",
+    "POST /auth/login",
+  ]);
+  if (publicRoutes.has(`${req.method} ${req.path}`)) return next();
+  requireAuth(req, res, next);
+});
+
 const OLLAMA_URL = `${OLLAMA_BASE_URL}/api/chat`;
 const VAULT_ROOT = path.resolve(__dirname, "../../");
 const PROJECTS_ROOT = path.resolve(VAULT_ROOT, "proyectos");
@@ -122,7 +132,7 @@ app.get("/api/mcp/graph", (req, res) => {
   }
 });
 
-app.post("/api/mcp/call", async (req, res) => {
+app.post("/api/mcp/call", requireAdmin, async (req, res) => {
   const { serverKey, payload } = req.body || {};
   if (!serverKey) return res.status(400).json({ ok: false, error: "serverKey required" });
   try {
@@ -153,7 +163,7 @@ app.get("/api/memory/mcp-outputs", (req, res) => {
 
 // ── CHAT → OLLAMA (streaming) ─────────────────────────────────────────
 
-app.post("/api/chat/stream", async (req, res) => {
+app.post("/api/chat/stream", requireAdmin, async (req, res) => {
   const { model = "llama3.1", role = "orquestador", userInput } = req.body;
   if (!userInput) return res.status(400).json({ error: "userInput requerido" });
 
@@ -212,7 +222,7 @@ app.post("/api/chat/stream", async (req, res) => {
 
 // ── CHAT → OLLAMA (no-stream, compatibilidad) ─────────────────────────
 
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", requireAdmin, async (req, res) => {
   const { model = "llama3.1", role = "orquestador", userInput } = req.body;
   if (!userInput) return res.status(400).json({ error: "userInput requerido" });
 
@@ -270,7 +280,7 @@ app.get("/api/messages", (req, res) => {
   res.json(loadSessionMessages());
 });
 
-app.post("/api/messages", (req, res) => {
+app.post("/api/messages", requireAdmin, (req, res) => {
   const { message, agent = "user", projectName = null } = req.body;
   if (!message) return res.status(400).json({ error: "message requerido" });
   const record = addMemoryEntry({
@@ -284,7 +294,7 @@ app.post("/api/messages", (req, res) => {
   res.status(201).json(record);
 });
 
-app.delete("/api/messages", (req, res) => {
+app.delete("/api/messages", requireAdmin, (req, res) => {
   saveSessionMessages([]);
   res.json({ ok: true });
 });
@@ -295,7 +305,7 @@ app.get("/api/memory", (req, res) => {
   res.json({ items: results });
 });
 
-app.post("/api/memory", (req, res) => {
+app.post("/api/memory", requireAdmin, (req, res) => {
   const { type = "session", title = "", content, tags = [], projectName = null, source = "system" } = req.body;
   if (!content) return res.status(400).json({ error: "content requerido" });
   if (!["organizational", "project", "session", "personal"].includes(type)) {
@@ -1184,7 +1194,7 @@ function getPipelineStateData() {
     const pipelineType = content.includes("# Product Designer Hybrid Pipeline")
       ? "product-designer-hybrid"
       : "codigo-secuencial";
-    return { completed, projectName, nextStep, hasPending, goal, pipelineRunning, pipelineType };
+    return { completed, projectName, nextStep, hasPending, goal, pipelineRunning, locked: pipelineRunning, pipelineType };
   } catch {
     return { completed: [], projectName: null, nextStep: null, hasPending: false, pipelineRunning };
   }
@@ -1335,7 +1345,7 @@ function isExecutionIntent(text) {
   return EXECUTION_KEYWORDS.some((kw) => lower.includes(kw));
 }
 
-app.post("/api/intent", (req, res) => {
+app.post("/api/intent", requireAuth, (req, res) => {
   const { text } = req.body;
   if (!text) return res.status(400).json({ error: "text requerido" });
   res.json({ isExecution: isExecutionIntent(text) });
@@ -1680,17 +1690,17 @@ app.post("/api/runner/stop", requireAdmin, (req, res) => {
 });
 
 app.get("/api/tasks",    (req, res) => res.json(taskManager.getAll()));
-app.post("/api/tasks",   (req, res) => {
+app.post("/api/tasks",   requireAdmin, (req, res) => {
   const { title, description, priority, assignedRole } = req.body;
   if (!title) return res.status(400).json({ error: "title requerido" });
   res.json(taskManager.enqueue({ title, description, priority, assignedRole }));
 });
-app.patch("/api/tasks/:id", (req, res) => {
+app.patch("/api/tasks/:id", requireAdmin, (req, res) => {
   const task = taskManager.update(req.params.id, req.body);
   if (!task) return res.status(404).json({ error: "Tarea no encontrada" });
   res.json(task);
 });
-app.delete("/api/tasks", (req, res) => { taskManager.clear(); res.json({ ok: true }); });
+app.delete("/api/tasks", requireAdmin, (req, res) => { taskManager.clear(); res.json({ ok: true }); });
 
 // ── MONITOR ───────────────────────────────────────────────────────────
 
@@ -1824,6 +1834,6 @@ async function handleMcpHttp(req, res) {
   }
 }
 
-app.post("/mcp", handleMcpHttp);
-app.get("/mcp", handleMcpHttp);
-app.delete("/mcp", handleMcpHttp);
+app.post("/mcp", requireAuth, handleMcpHttp);
+app.get("/mcp", requireAuth, handleMcpHttp);
+app.delete("/mcp", requireAuth, handleMcpHttp);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import "./AutomationPanel.css";
 import ProductDesignerPipeline from "./ProductDesignerPipeline.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 const PRIORITY_COLOR = { high: "#ef4444", medium: "#eab308", low: "#22c55e" };
 const STEP_LABELS = ["Orquestador", "Arquitecto", "Implementador", "Review"];
@@ -21,6 +22,7 @@ const PIPELINE_PATTERNS = [
 ];
 
 export default function AutomationPanel() {
+  const { token, authFetch } = useAuth();
   const [input, setInput] = useState("");
   const [pipelineStatus, setPipelineStatus] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -35,7 +37,7 @@ export default function AutomationPanel() {
   useEffect(() => {
     fetchAll();
     // SSE
-    const es = new EventSource("/api/events");
+    const es = new EventSource(`/api/events?token=${encodeURIComponent(token || "")}`);
     eventSourceRef.current = es;
     es.addEventListener("step:start",      (e) => setPipelineStatus((s) => ({ ...s, ...JSON.parse(e.data), event: "running" })));
     es.addEventListener("step:done",       (e) => setPipelineStatus((s) => ({ ...s, ...JSON.parse(e.data), event: "done" })));
@@ -65,14 +67,14 @@ export default function AutomationPanel() {
     fetchPipelineStatus();
   }
 
-  async function fetchTasks()          { const r = await fetch("/api/tasks");           setTasks(await r.json()); }
-  async function fetchAlerts()         { const r = await fetch("/api/monitor/alerts");  setAlerts(await r.json()); }
-  async function fetchMetrics()        { const r = await fetch("/api/monitor/metrics"); setMetrics(await r.json()); }
-  async function fetchPipelineStatus() { const r = await fetch("/api/pipeline/status"); setPipelineStatus(await r.json()); }
+  async function fetchTasks()          { const r = await authFetch("/api/tasks");           setTasks(await r.json()); }
+  async function fetchAlerts()         { const r = await authFetch("/api/monitor/alerts");  setAlerts(await r.json()); }
+  async function fetchMetrics()        { const r = await authFetch("/api/monitor/metrics"); setMetrics(await r.json()); }
+  async function fetchPipelineStatus() { const r = await authFetch("/api/pipeline/state"); setPipelineStatus(await r.json()); }
 
   async function runPipeline() {
     if (!input.trim()) return;
-    await fetch("/api/pipeline/run", {
+    await authFetch("/api/pipeline/run", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input }),
@@ -82,7 +84,7 @@ export default function AutomationPanel() {
 
   async function addTask() {
     if (!newTask.title.trim()) return;
-    await fetch("/api/tasks", {
+    await authFetch("/api/tasks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newTask),
@@ -92,7 +94,7 @@ export default function AutomationPanel() {
   }
 
   async function updateTaskStatus(id, status) {
-    await fetch(`/api/tasks/${id}`, {
+    await authFetch(`/api/tasks/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),

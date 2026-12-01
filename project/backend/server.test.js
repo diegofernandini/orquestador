@@ -33,10 +33,9 @@ function restoreUsers(content) {
 
 before(() => {
   originalUsers = backupUsers();
-  if (!originalUsers) {
-    const setup = createInitialAdmin("test-admin", "test-admin-password-123");
-    assert.equal(setup.ok, true);
-  }
+  if (fs.existsSync(USERS_PATH)) fs.unlinkSync(USERS_PATH);
+  const setup = createInitialAdmin("test-admin", "test-admin-password-123");
+  assert.equal(setup.ok, true);
   adminToken = loginUser("test-admin", "test-admin-password-123")?.token;
   assert.ok(adminToken);
 });
@@ -165,19 +164,19 @@ describe("API", () => {
   });
 
   test("GET /api/blackboard returns JSON with content string", async () => {
-    const res = await request(app).get("/api/blackboard");
+    const res = await request(app).get("/api/blackboard").set("Authorization", `Bearer ${adminToken}`);
     assert.equal(res.status, 200);
     assert.ok(typeof res.body.content === "string");
   });
 
   test("POST /api/chat without userInput returns 400", async () => {
-    const res = await request(app).post("/api/chat").send({});
+    const res = await request(app).post("/api/chat").set("Authorization", `Bearer ${adminToken}`).send({});
     assert.equal(res.status, 400);
     assert.ok(res.body.error);
   });
 
   test("GET /api/models returns JSON with models array", async () => {
-    const res = await request(app).get("/api/models");
+    const res = await request(app).get("/api/models").set("Authorization", `Bearer ${adminToken}`);
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.models));
   });
@@ -185,12 +184,12 @@ describe("API", () => {
   test("POST /api/memory adds an entry and GET /api/memory returns it", async () => {
     await withKB(async () => {
       const payload = { type: "organizational", title: "Design tokens", content: "Use 8pt grid.", tags: ["design", "tokens"], projectName: "test-project", source: "system" };
-      const create = await request(app).post("/api/memory").send(payload);
+      const create = await request(app).post("/api/memory").set("Authorization", `Bearer ${adminToken}`).send(payload);
       assert.equal(create.status, 201);
       assert.equal(create.body.type, "organizational");
       assert.equal(create.body.projectName, "test-project");
 
-      const search = await request(app).get("/api/memory").query({ q: "design tokens", type: "organizational", projectName: "test-project", limit: 5 });
+      const search = await request(app).get("/api/memory").set("Authorization", `Bearer ${adminToken}`).query({ q: "design tokens", type: "organizational", projectName: "test-project", limit: 5 });
       assert.equal(search.status, 200);
       assert.ok(Array.isArray(search.body.items));
       assert.equal(search.body.items.length, 1);
@@ -204,19 +203,19 @@ describe("API", () => {
         { type: "organizational", title: "Brand voice", content: "Friendly but precise.", tags: ["brand"], projectName: null, source: "system", createdAt: new Date().toISOString() }
       ]);
 
-      const postRes = await request(app).post("/api/messages").send({ message: "User wants a banking dashboard.", agent: "research" });
+      const postRes = await request(app).post("/api/messages").set("Authorization", `Bearer ${adminToken}`).send({ message: "User wants a banking dashboard.", agent: "research" });
       assert.equal(postRes.status, 201);
       assert.equal(postRes.body.type, "session");
 
-      const beforeDelete = await request(app).get("/api/messages");
+      const beforeDelete = await request(app).get("/api/messages").set("Authorization", `Bearer ${adminToken}`);
       assert.equal(beforeDelete.status, 200);
       assert.equal(beforeDelete.body.length, 1);
 
-      const deleteRes = await request(app).delete("/api/messages");
+      const deleteRes = await request(app).delete("/api/messages").set("Authorization", `Bearer ${adminToken}`);
       assert.equal(deleteRes.status, 200);
       assert.equal(deleteRes.body.ok, true);
 
-      const afterDelete = await request(app).get("/api/messages");
+      const afterDelete = await request(app).get("/api/messages").set("Authorization", `Bearer ${adminToken}`);
       assert.equal(afterDelete.status, 200);
       assert.equal(afterDelete.body.length, 0);
 
@@ -487,7 +486,7 @@ describe("Inbound MCP Server & Handlers", () => {
   });
 
   test("GET /mcp endpoint responds without crashing", async () => {
-    const res = await request(app).get("/mcp");
+    const res = await request(app).get("/mcp").set("Authorization", `Bearer ${adminToken}`);
     // MCP Streamable HTTP might return 400/404 or 405 if unsupported GET method without session headers, but shouldn't 500
     assert.notEqual(res.status, 500);
   });

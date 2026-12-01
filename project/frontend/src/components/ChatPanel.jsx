@@ -2,8 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import Markdown from "react-markdown";
 import AgentBubble from "./AgentBubble.jsx";
 import "./ChatPanel.css";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function ChatPanel({ activeRole, roles, onRoleChange }) {
+  const { token } = useAuth();
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const [streaming, setStreaming] = useState(false);
@@ -32,7 +34,7 @@ export default function ChatPanel({ activeRole, roles, onRoleChange }) {
 
       const res = await fetch("/api/chat/stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ model: activeRole.model, role: activeRole.id, userInput: text }),
         signal: abort.signal,
       });
@@ -65,7 +67,7 @@ export default function ChatPanel({ activeRole, roles, onRoleChange }) {
       // Persistir en KB al terminar
       fetch("/api/messages", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ message: accumulated, agent: activeRole.id }),
       }).catch(() => {});
 

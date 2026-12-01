@@ -160,7 +160,7 @@ export default function Chat() {
   // Al montar: sincronizar con el backend. Si el pipeline quedó bloqueado
   // por un refresh anterior, resetear el lock para que el usuario pueda continuar.
   useEffect(() => {
-    fetch("/api/pipeline/state")
+    fetch("/api/pipeline/state", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((data) => {
         if (data.pipelineRunning) {
@@ -210,7 +210,7 @@ export default function Chat() {
 
   // Al montar, verificar si hay una tarea pendiente en el blackboard
   useEffect(() => {
-    fetch("/api/pipeline/state")
+    fetch("/api/pipeline/state", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((state) => {
         if (state.hasPending) {

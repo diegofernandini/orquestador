@@ -114,7 +114,8 @@ export function loginUser(username, password) {
 
 export function requireAuth(req, res, next) {
   const auth = req.headers.authorization || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  const headerToken = auth.startsWith("Bearer ") ? auth.slice(7) : null;
+  const token = headerToken || (typeof req.query?.token === "string" ? req.query.token : null);
   if (!token) return res.status(401).json({ error: "No autenticado" });
   const payload = verify(token);
   if (!payload) return res.status(401).json({ error: "Token inválido o expirado" });

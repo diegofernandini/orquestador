@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import "./FolderPanel.css";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function FolderPanel({ onSelectProject, activeProject }) {
+  const { token } = useAuth();
   const [tree, setTree] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -13,7 +15,7 @@ export default function FolderPanel({ onSelectProject, activeProject }) {
 
   async function fetchTree() {
     try {
-      const r = await fetch("/api/fs/tree");
+      const r = await fetch("/api/fs/tree", { headers: { Authorization: `Bearer ${token}` } });
       const d = await r.json();
       setTree(d.tree || []);
     } catch {}
