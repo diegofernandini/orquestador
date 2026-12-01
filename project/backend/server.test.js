@@ -1,4 +1,4 @@
-import { describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -6,10 +6,42 @@ import fs from "fs";
 import os from "os";
 import request from "supertest";
 import { app, detectAppConfig, runningApps, hasExistingFiles, getProjectFiles } from "./server.js";
+import { createInitialAdmin, loginUser } from "./auth.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT_ROOT_PY = path.resolve(__dirname, "../../");
 const KB_PATH = path.join(__dirname, "../knowledge_management/knowledge_db.json");
+const USERS_PATH = path.join(__dirname, "users.json");
+let originalUsers;
+let adminToken;
+
+function backupUsers() {
+  try { return fs.readFileSync(USERS_PATH, "utf-8"); }
+  catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function restoreUsers(content) {
+  if (content === null) {
+    if (fs.existsSync(USERS_PATH)) fs.unlinkSync(USERS_PATH);
+  } else {
+    fs.writeFileSync(USERS_PATH, content, "utf-8");
+  }
+}
+
+before(() => {
+  originalUsers = backupUsers();
+  if (!originalUsers) {
+    const setup = createInitialAdmin("test-admin", "test-admin-password-123");
+    assert.equal(setup.ok, true);
+  }
+  adminToken = loginUser("test-admin", "test-admin-password-123")?.token;
+  assert.ok(adminToken);
+});
+
+after(() => restoreUsers(originalUsers));
 
 function backupKB() {
   try {
@@ -43,6 +75,95 @@ async function withKB(fn) {
 }
 
 describe("API", () => {
+  test("executor endpoints reject unauthenticated command requests", async () => {
+    for (const route of [
+      "/api/executor/exec",
+      "/api/executor/run-stream",
+      "/api/pipeline/run-stream",
+      "/api/pipeline/reset-lock",
+      "/api/runner/start",
+      "/api/runner/stop",
+    ]) {
+      const res = await request(app).post(route).send({ commands: ["whoami"] });
+      assert.equal(res.status, 401, `${route} should require an administrator token`);
+    }
+  });
+
+  test("requests from unapproved browser origins are rejected", async () => {
+    const res = await request(app).get("/api/blackboard").set("Origin", "https://attacker.example");
+    assert.equal(res.status, 403);
+  });
+
+  test("initial admin setup hashes password and disables repeat setup", async () => {
+    const original = backupUsers();
+    try {
+      if (fs.existsSync(USERS_PATH)) fs.unlinkSync(USERS_PATH);
+      const status = await request(app).get("/api/auth/status");
+      assert.deepEqual(status.body, { setupRequired: true });
+
+      const setup = await request(app).post("/api/auth/setup").send({
+        username: "test-admin",
+        password: "a-strong-test-password",
+      });
+
+      assert.equal(setup.status, 201);
+      assert.ok(setup.body.token);
+      const users = JSON.parse(fs.readFileSync(USERS_PATH, "utf-8"));
+      assert.match(users[0].password, /^scrypt\$/);
+      assert.notEqual(users[0].password, "a-strong-test-password");
+
+      const login = await request(app).post("/api/auth/login").send({
+        username: "test-admin",
+        password: "a-strong-test-password",
+      });
+      assert.equal(login.status, 200);
+
+      const secondSetup = await request(app).post("/api/auth/setup").send({
+        username: "another-admin",
+        password: "another-strong-password",
+      });
+      assert.equal(secondSetup.status, 409);
+
+      const rejectedCommand = await request(app)
+        .post("/api/executor/exec")
+        .set("Authorization", `Bearer ${setup.body.token}`)
+        .send({ commands: ["whoami"] });
+      assert.equal(rejectedCommand.status, 400);
+
+      const rejectedTraversal = await request(app)
+        .post("/api/executor/exec")
+        .set("Authorization", `Bearer ${setup.body.token}`)
+        .send({ commands: ["npm test"], projectName: ".." });
+      assert.equal(rejectedTraversal.status, 400);
+    } finally {
+      restoreUsers(original);
+    }
+  });
+
+  test("user management stores salted password hashes", async () => {
+    const created = await request(app)
+      .post("/api/users")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ username: "test-viewer", password: "viewer-test-password-123", role: "viewer" });
+    assert.equal(created.status, 201);
+
+    const stored = JSON.parse(fs.readFileSync(USERS_PATH, "utf-8"));
+    const user = stored.find((entry) => entry.username === "test-viewer");
+    assert.match(user.password, /^scrypt\$/);
+    assert.notEqual(user.password, "viewer-test-password-123");
+
+    const login = await request(app).post("/api/auth/login").send({
+      username: "test-viewer",
+      password: "viewer-test-password-123",
+    });
+    assert.equal(login.status, 200);
+
+    const removed = await request(app)
+      .delete(`/api/users/${created.body.id}`)
+      .set("Authorization", `Bearer ${adminToken}`);
+    assert.equal(removed.status, 200);
+  });
+
   test("GET /api/blackboard returns JSON with content string", async () => {
     const res = await request(app).get("/api/blackboard");
     assert.equal(res.status, 200);
@@ -157,7 +278,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const name = "camila";
     injectFakeApp(name, 3001);
     try {
-      const res = await request(app).post("/api/runner/stop").send({ projectName: name });
+      const res = await request(app).post("/api/runner/stop").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(runningApps.has(name), false, "runningApps debe eliminar la entrada tras stop");
@@ -170,7 +291,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const name = "eduardo";
     injectFakeApp(name, 3002);
     try {
-      const res = await request(app).post("/api/runner/stop").send({ projectName: name });
+      const res = await request(app).post("/api/runner/stop").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(runningApps.has(name), false, "runningApps debe eliminar la entrada tras stop");
@@ -183,7 +304,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const name = "my-project_v2";
     injectFakeApp(name, 3003);
     try {
-      const res = await request(app).post("/api/runner/stop").send({ projectName: name });
+      const res = await request(app).post("/api/runner/stop").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(runningApps.has(name), false, "runningApps debe eliminar la entrada tras stop");
@@ -202,7 +323,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const port = 4001;
     injectFakeApp(name, port);
     try {
-      const res = await request(app).post("/api/runner/start").send({ projectName: name });
+      const res = await request(app).post("/api/runner/start").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(res.body.already, true);
@@ -219,7 +340,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const port = 4002;
     injectFakeApp(name, port);
     try {
-      const res = await request(app).post("/api/runner/start").send({ projectName: name });
+      const res = await request(app).post("/api/runner/start").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(res.body.already, true);
@@ -235,7 +356,7 @@ describe("Preservation — stop y re-run no cambian con el fix", () => {
     const port = 4003;
     injectFakeApp(name, port);
     try {
-      const res = await request(app).post("/api/runner/start").send({ projectName: name });
+      const res = await request(app).post("/api/runner/start").set("Authorization", `Bearer ${adminToken}`).send({ projectName: name });
       assert.equal(res.status, 200);
       assert.equal(res.body.ok, true);
       assert.equal(res.body.already, true);

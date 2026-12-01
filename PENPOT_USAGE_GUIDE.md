@@ -83,8 +83,7 @@ Generated files contain:
 
 ### Option 1: Direct Orchestrator Execution
 ```bash
-cd "/Users/diegofernandiini/Documents/Orquestador test"
-python orquestador.py --goal "Create e-commerce product listing wireframes" --project ecommerce_v1
+python .\orquestador.py --goal "Create e-commerce product listing wireframes" --project ecommerce_v1
 ```
 
 ### Option 2: Backend Server with API

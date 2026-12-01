@@ -7,29 +7,31 @@ import { spawn } from "child_process";
 import { scheduler } from "./scheduler.js";
 import { monitor } from "./monitor.js";
 import { taskManager } from "./taskManager.js";
-import { requireAuth, requireAdmin, loginUser, loadUsers, saveUsers } from "./auth.js";
+import { requireAuth, requireAdmin, loginUser, loadUsers, saveUsers, createInitialAdmin, hashPassword } from "./auth.js";
 import { metrics } from "./metrics.js";
 import { addMemoryEntry, loadMemoryDBEntries, loadMemoryEntries, saveMemoryEntries, searchMemory, retrieveRelevantMemory, saveMcpOutput, getMcpOutputs, buildMcpGraph } from "./memory.js";
 import { extractFilesFromResponse, extractAndSaveFiles } from "./fileExtract.js";
-import dotenv from "dotenv";
 import mcpRouter from "./mcpRouter.js";
 import { createOrchestratorMcpServer } from "./mcpServer.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import { FRONTEND_ORIGINS, HOST, OLLAMA_BASE_URL, PORT } from "./config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-app.use(cors());
+const allowedOrigins = new Set(FRONTEND_ORIGINS);
+app.use((req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin && !allowedOrigins.has(origin)) {
+    return res.status(403).json({ error: "Origin not allowed" });
+  }
+  next();
+});
+app.use(cors({ origin: FRONTEND_ORIGINS }));
 app.use(express.json());
 
-// Load environment variables from project/backend/.env (if present)
-try {
-  dotenv.config({ path: path.join(__dirname, ".env") });
-} catch (e) {
-  // ignore
-}
-
-const OLLAMA_URL = "http://localhost:11434/api/chat";
+const OLLAMA_URL = `${OLLAMA_BASE_URL}/api/chat`;
 const VAULT_ROOT = path.resolve(__dirname, "../../");
+const PROJECTS_ROOT = path.resolve(VAULT_ROOT, "proyectos");
 const BLACKBOARD = path.join(VAULT_ROOT, "01_Blackboard/Current_Task.md");
 const KB_PATH = path.join(__dirname, "../knowledge_management/knowledge_db.json");
 const NOTIF_PATH = path.join(__dirname, "notification_queue.json");
@@ -78,7 +80,7 @@ app.get("/api/pipeline/state", (req, res) => {
 });
 
 // Permite al frontend resetear el lock si quedó colgado (ej: tras un refresh)
-app.post("/api/pipeline/reset-lock", (req, res) => {
+app.post("/api/pipeline/reset-lock", requireAdmin, (req, res) => {
   const wasRunning = pipelineRunning;
   // Abortar el stream de Ollama activo si lo hay
   if (pipelineAbortController) {
@@ -248,7 +250,7 @@ app.post("/api/chat", async (req, res) => {
 
 app.get("/api/models", async (req, res) => {
   try {
-    const r = await fetch("http://localhost:11434/api/tags");
+    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`);
     res.json(await r.json());
   } catch { res.json({ models: [] }); }
 });
@@ -312,13 +314,14 @@ function loadNotifQueue() {
 }
 
 // Poll notification_queue.json y emitir via SSE
-setInterval(() => {
+const notificationPoll = setInterval(() => {
   const queue = loadNotifQueue();
   if (queue.length > 0) {
     queue.forEach((n) => broadcast("alert", n));
     fs.writeFileSync(NOTIF_PATH, "[]", "utf-8");
   }
 }, 2000);
+notificationPoll.unref();
 
 // ── SSE ───────────────────────────────────────────────────────────────
 
@@ -1287,9 +1290,10 @@ export function getMcpHandlers() {
   };
 }
 
-app.post("/api/pipeline/run-stream", async (req, res) => {
+app.post("/api/pipeline/run-stream", requireAdmin, async (req, res) => {
   const { goal, projectName = "project", fromStep = 0, arqModel, pipelineType = "codigo-secuencial" } = req.body;
   if (!goal) return res.status(400).json({ error: "goal requerido" });
+  if (!isSafeProjectName(projectName)) return res.status(400).json({ error: "projectName inválido" });
 
   res.setHeader("Content-Type", "application/x-ndjson");
   res.setHeader("Transfer-Encoding", "chunked");
@@ -1337,15 +1341,16 @@ app.post("/api/intent", (req, res) => {
   res.json({ isExecution: isExecutionIntent(text) });
 });
 
-app.post("/api/executor/run-stream", async (req, res) => {
+app.post("/api/executor/run-stream", requireAdmin, async (req, res) => {
   const { goal, projectName = "project" } = req.body;
   if (!goal) return res.status(400).json({ error: "goal requerido" });
+  const projectPath = resolveProjectPath(projectName);
+  if (!projectPath) return res.status(400).json({ error: "projectName inválido o fuera de proyectos" });
 
   res.setHeader("Content-Type", "application/x-ndjson");
   res.setHeader("Transfer-Encoding", "chunked");
 
   const send = (obj) => res.write(JSON.stringify(obj) + "\n");
-  const projectPath = path.join(VAULT_ROOT_PY, "proyectos", projectName);
 
   // ── Leer contexto real del proyecto ──────────────────────────────
   function buildProjectContext(dir) {
@@ -1409,8 +1414,8 @@ REGLAS:
 - Primero analiza la estructura del proyecto y sus package.json para entender cómo se levanta.
 - Solo devuelves comandos de shell, uno por línea, sin explicaciones ni texto adicional.
 - No escribes código fuente.
-- Usa ÚNICAMENTE los scripts que existen en los package.json provistos. NUNCA inventes scripts.
-- Si el script necesario no existe, usa el comando directo (ej: node server.js).
+- Usa únicamente estos comandos exactos: npm install, npm run dev, npm start, npm run build, npm test, npm run test:run, npm run preview.
+- No generes argumentos ni comandos directos.
 - No incluyas comandos cd. El directorio de trabajo ya es el del proyecto.
 - No encadenes comandos con &&, uno por línea.`;
 
@@ -1432,29 +1437,75 @@ REGLAS:
   const commands = rawCommands
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#") && !l.startsWith("//") && !l.startsWith("```") && !l.startsWith("cd "));
+    .filter((l) => ALLOWED_EXEC_COMMANDS.has(l));
 
   send({ type: "commands_ready", commands, projectPath });
   res.end();
 });
 
-app.post("/api/executor/exec", async (req, res) => {
+const ALLOWED_EXEC_COMMANDS = new Set([
+  "npm install",
+  "npm run dev",
+  "npm start",
+  "npm run build",
+  "npm test",
+  "npm run test:run",
+  "npm run preview",
+]);
+
+function resolveProjectPath(projectName) {
+  if (!isSafeProjectName(projectName)) return null;
+  const candidate = path.resolve(PROJECTS_ROOT, projectName);
+  if (path.dirname(candidate) !== PROJECTS_ROOT) return null;
+  try {
+    const root = fs.realpathSync(PROJECTS_ROOT);
+    const resolved = fs.realpathSync(candidate);
+    const relative = path.relative(root, resolved);
+    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return null;
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+function isSafeProjectName(projectName) {
+  return typeof projectName === "string"
+    && /^[\p{L}\p{N}][\p{L}\p{N}_ -]{0,79}$/u.test(projectName)
+    && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(projectName);
+}
+
+app.post("/api/executor/exec", requireAdmin, async (req, res) => {
   const { commands, projectName = "project" } = req.body;
   if (!commands?.length) return res.status(400).json({ error: "commands requerido" });
-
-  const projectPath = path.join(VAULT_ROOT_PY, "proyectos", projectName);
+  if (!Array.isArray(commands) || commands.length > 10 || commands.some((cmd) => typeof cmd !== "string" || !ALLOWED_EXEC_COMMANDS.has(cmd))) {
+    return res.status(400).json({ error: "Solo se permiten los comandos npm aprobados." });
+  }
+  const projectPath = resolveProjectPath(projectName);
+  if (!projectPath) return res.status(400).json({ error: "projectName inválido o fuera de proyectos" });
   const results = [];
 
-  // Filtrar comandos cd — el backend ya usa cwd correcto
-  const filtered = commands.filter((cmd) => !cmd.trim().startsWith("cd "));
-
-  for (const cmd of filtered) {
+  for (const cmd of commands) {
     try {
-      const { execSync } = await import("child_process");
-      const output = execSync(cmd, { cwd: projectPath, encoding: "utf-8", timeout: 30000 });
-      results.push({ cmd, ok: true, output: output.trim() });
+      const { execFile } = await import("child_process");
+      const args = cmd === "npm install" ? ["install"] : cmd === "npm test" ? ["test"] : cmd === "npm start" ? ["start"] : ["run", cmd.slice("npm run ".length)];
+      const executable = process.platform === "win32" ? "npm.cmd" : "npm";
+      const { stdout, stderr } = await new Promise((resolve, reject) => {
+        execFile(executable, args, {
+          cwd: projectPath,
+          encoding: "utf-8",
+          timeout: 30000,
+          maxBuffer: 1024 * 1024,
+          shell: process.platform === "win32",
+        }, (error, output, errorOutput) => {
+          if (error) {
+            error.output = `${output || ""}${errorOutput || ""}`;
+            reject(error);
+          } else resolve({ stdout: output, stderr: errorOutput });
+        });
+      });
+      results.push({ cmd, ok: true, output: `${stdout}${stderr}`.trim() });
     } catch (err) {
-      results.push({ cmd, ok: false, error: err.message });
+      results.push({ cmd, ok: false, error: err.output || err.message });
     }
   }
 
@@ -1556,12 +1607,13 @@ app.get("/api/runner/status/:project", (req, res) => {
 });
 
 app.get("/api/runner/configs/:project", (req, res) => {
-  const projectPath = path.join(VAULT_ROOT_PY, "proyectos", req.params.project);
+  const projectPath = resolveProjectPath(req.params.project);
+  if (!projectPath) return res.status(400).json({ error: "projectName inválido o fuera de proyectos" });
   const configs = detectAppConfig(projectPath);
   res.json({ configs });
 });
 
-app.post("/api/runner/start", async (req, res) => {
+app.post("/api/runner/start", requireAdmin, async (req, res) => {
   const { projectName } = req.body;
   if (!projectName) return res.status(400).json({ error: "projectName requerido" });
 
@@ -1571,7 +1623,8 @@ app.post("/api/runner/start", async (req, res) => {
       return res.json({ ok: true, already: true, port: info.port, url: `http://localhost:${info.port}` });
     }
 
-    const projectPath = path.join(VAULT_ROOT_PY, "proyectos", projectName);
+    const projectPath = resolveProjectPath(projectName);
+    if (!projectPath) return res.status(400).json({ error: "projectName inválido o fuera de proyectos" });
     const configs = detectAppConfig(projectPath);
     if (!configs.length) return res.status(404).json({ error: `No se encontraron scripts en '${projectName}'. Verifica que tenga package.json.` });
 
@@ -1617,7 +1670,7 @@ app.post("/api/runner/start", async (req, res) => {
   }
 });
 
-app.post("/api/runner/stop", (req, res) => {
+app.post("/api/runner/stop", requireAdmin, (req, res) => {
   const { projectName } = req.body;
   const info = runningApps.get(projectName);
   if (!info) return res.json({ ok: true, already: true });
@@ -1646,6 +1699,22 @@ app.get("/api/monitor/metrics", (req, res) => res.json(monitor.getMetrics()));
 
 // ── AUTH ──────────────────────────────────────────────────────────────
 
+app.get("/api/auth/status", (req, res) => {
+  res.json({ setupRequired: loadUsers().length === 0 });
+});
+
+app.post("/api/auth/setup", (req, res) => {
+  const { username, password } = req.body || {};
+  const setup = createInitialAdmin(username, password);
+  if (!setup.ok) {
+    const status = setup.error.includes("ya se completó") || setup.error.includes("en curso") ? 409 : 400;
+    return res.status(status).json({ error: setup.error });
+  }
+  const result = loginUser(username, password);
+  if (!result) return res.status(500).json({ error: "No se pudo iniciar sesión después de configurar el administrador." });
+  res.status(201).json(result);
+});
+
 app.post("/api/auth/login", (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) return res.status(400).json({ error: "Credenciales requeridas" });
@@ -1671,7 +1740,10 @@ app.post("/api/users", requireAdmin, (req, res) => {
   if (!["admin", "viewer"].includes(role)) return res.status(400).json({ error: "role debe ser admin o viewer" });
   const users = loadUsers();
   if (users.find((u) => u.username === username)) return res.status(409).json({ error: "Usuario ya existe" });
-  const user = { id: `u_${Date.now()}`, username, password, role };
+  if (!/^[A-Za-z0-9._-]{3,32}$/.test(username) || typeof password !== "string" || password.length < 12 || password.length > 256) {
+    return res.status(400).json({ error: "Usuario inválido o contraseña fuera del rango de 12-256 caracteres." });
+  }
+  const user = { id: `u_${Date.now()}`, username, password: hashPassword(password), role };
   users.push(user);
   saveUsers(users);
   const { password: _, ...safe } = user;
@@ -1683,7 +1755,12 @@ app.patch("/api/users/:id", requireAdmin, (req, res) => {
   const idx = users.findIndex((u) => u.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Usuario no encontrado" });
   const { password, role } = req.body;
-  if (password) users[idx].password = password;
+  if (password) {
+    if (typeof password !== "string" || password.length < 12 || password.length > 256) {
+      return res.status(400).json({ error: "La contraseña debe tener entre 12 y 256 caracteres." });
+    }
+    users[idx].password = hashPassword(password);
+  }
   if (role && ["admin", "viewer"].includes(role)) users[idx].role = role;
   saveUsers(users);
   const { password: _, ...safe } = users[idx];
@@ -1727,7 +1804,7 @@ export { app, detectAppConfig, runningApps, hasExistingFiles, getProjectFiles };
 if (process.env.NODE_ENV !== "test" && process.env.NODE_ENV !== "mcp-stdio") {
   metrics.recoverStale(); // marcar runs colgados como aborted al arrancar
   monitor.start();
-  app.listen(3001, () => console.log("Backend running on http://localhost:3001"));
+  app.listen(PORT, HOST, () => console.log(`Backend running on http://${HOST}:${PORT}`));
 }
 
 // ── Inbound MCP (Streamable HTTP) ─────────────────────────────────────

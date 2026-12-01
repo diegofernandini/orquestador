@@ -60,6 +60,7 @@ export default function UserManager() {
           className="um-input"
           type="password"
           placeholder="Contraseña"
+          minLength={12}
           value={form.password}
           onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
         />

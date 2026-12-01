@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useAuth } from "../auth/AuthContext.jsx";
 import "./PreviewPanel.css";
 
 export default function PreviewPanel({ project, onError }) {
+  const { authFetch } = useAuth();
   const [running, setRunning]     = useState(false);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState(null);
@@ -52,7 +54,7 @@ export default function PreviewPanel({ project, onError }) {
     setLogs([]);
 
     try {
-      const r = await fetch("/api/runner/start", {
+      const r = await authFetch("/api/runner/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectName: project }),
@@ -83,7 +85,7 @@ export default function PreviewPanel({ project, onError }) {
   async function handleStop() {
     if (!project) return;
     try {
-      await fetch("/api/runner/stop", {
+      await authFetch("/api/runner/stop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ projectName: project }),

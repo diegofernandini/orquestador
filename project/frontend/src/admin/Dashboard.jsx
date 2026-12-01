@@ -39,7 +39,7 @@ export default function Dashboard() {
   async function handleForceStop() {
     setResetting(true);
     try {
-      await fetch("/api/pipeline/reset-lock", { method: "POST" });
+      await authFetch("/api/pipeline/reset-lock", { method: "POST" });
       // Pequeña pausa para que el backend procese el abort antes de recargar
       await new Promise((r) => setTimeout(r, 300));
       await load();

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext.jsx";
 import "./Login.css";
 
@@ -8,13 +8,28 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [checkingSetup, setCheckingSetup] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/status")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "No se pudo consultar la configuración");
+        if (active) setSetupRequired(data.setupRequired);
+      })
+      .catch((err) => { if (active) setError(err.message); })
+      .finally(() => { if (active) setCheckingSetup(false); });
+    return () => { active = false; };
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const r = await fetch("/api/auth/login", {
+      const r = await fetch(setupRequired ? "/api/auth/setup" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
@@ -34,7 +49,7 @@ export default function Login() {
       <form className="login-card" onSubmit={handleSubmit}>
         <span className="login-logo">⬡</span>
         <h1 className="login-title">ORQUESTADOR</h1>
-        <p className="login-sub">Sistema multi-agente</p>
+        <p className="login-sub">{setupRequired ? "Crear administrador inicial" : "Sistema multi-agente"}</p>
 
         <div className="login-field">
           <label>Usuario</label>
@@ -53,15 +68,17 @@ export default function Login() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
+            placeholder={setupRequired ? "Mínimo 12 caracteres" : "••••••••"}
+            minLength={setupRequired ? 12 : undefined}
+            autoComplete={setupRequired ? "new-password" : "current-password"}
             disabled={loading}
           />
         </div>
 
         {error && <p className="login-error">{error}</p>}
 
-        <button className="login-btn" type="submit" disabled={loading || !username || !password}>
-          {loading ? "Entrando..." : "Entrar"}
+        <button className="login-btn" type="submit" disabled={loading || checkingSetup || !username || !password || (setupRequired && password.length < 12)}>
+          {loading ? "Procesando..." : checkingSetup ? "Verificando..." : setupRequired ? "Crear administrador" : "Entrar"}
         </button>
       </form>
     </div>

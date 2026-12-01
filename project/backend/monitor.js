@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { EventEmitter } from "events";
+import { OLLAMA_BASE_URL } from "./config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT_ROOT = path.resolve(__dirname, "../../");
@@ -32,7 +33,7 @@ export class Monitor extends EventEmitter {
 
   async _checkOllama() {
     try {
-      const r = await fetch("http://localhost:11434/api/tags", { signal: AbortSignal.timeout(3000) });
+      const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: AbortSignal.timeout(3000) });
       const data = await r.json();
       const online = Array.isArray(data.models);
       if (!this.metrics.ollamaOnline && online) this._alert("info", "Ollama volvió a estar online");

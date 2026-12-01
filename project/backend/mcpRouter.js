@@ -8,18 +8,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 function loadConfig() {
   const cfgPath = path.join(__dirname, "mcp_servers.json");
   try {
-    let raw = fs.readFileSync(cfgPath, "utf-8");
-    // replace ${ENV} placeholders with actual env values
-    raw = raw.replace(/\$\{([A-Z0-9_]+)\}/g, (_, v) => process.env[v] || "");
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+    const interpolate = (value) => {
+      if (typeof value === "string") {
+        return value.replace(/\$\{([A-Z0-9_]+)\}/g, (_, name) => process.env[name] || "");
+      }
+      if (Array.isArray(value)) return value.map(interpolate);
+      if (value && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, interpolate(item)]));
+      }
+      return value;
+    };
+    const config = interpolate(parsed);
     // parse args strings into arrays if needed
-    for (const k of Object.keys(parsed.mcpServers || {})) {
-      const s = parsed.mcpServers[k];
+    for (const k of Object.keys(config.mcpServers || {})) {
+      const s = config.mcpServers[k];
       if (s && typeof s.args === "string") {
         try { s.args = JSON.parse(s.args); } catch { s.args = []; }
       }
     }
-    return parsed;
+    return config;
   } catch (e) {
     console.error("mcpRouter: failed to load config", e.message);
     return { mcpServers: {} };

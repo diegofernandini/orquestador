@@ -155,7 +155,7 @@
   {
     "type": "session",
     "title": "penpot:wireframe_export_v1 MCP output",
-    "content": "{\"success\":true,\"file\":\"design_spec_2026-07-11T03-16-57-197.json\",\"path\":\"/Users/diegofernandiini/Documents/Orquestador test/project/penpot_exports/design_spec_2026-07-11T03-16-57-197.json\"}",
+    "content": "{\"success\":true,\"file\":\"design_spec_2026-07-11T03-16-57-197.json\",\"path\":\"project/penpot_exports/design_spec_2026-07-11T03-16-57-197.json\"}",
     "tags": [
       "mcp-output",
       "penpot"

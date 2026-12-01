@@ -55,4 +55,11 @@ penpot_exports/
 **/penpot_exports/
 
 # Obsidian local settings
-.obsidian/workspace.json
+**/.obsidian/
+
+# Local backend account and runtime data
+project/backend/users.json
+project/backend/users.json.*
+project/backend/metrics.json
+project/backend/notification_queue.json
+project/frontend/dist/

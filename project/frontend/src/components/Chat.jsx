@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useImperativeHandle, forwardRef, cr
 import Markdown from "react-markdown";
 import AgentBubble from "./AgentBubble.jsx";
 import ProductDesignerPipeline from "./ProductDesignerPipeline.jsx";
+import { useAuth } from "../auth/AuthContext.jsx";
 import "./Chat.css";
 
 const PIPELINE_PATTERNS = [
@@ -102,6 +103,7 @@ const ARQ_MODES = [
 ];
 
 export default function Chat() {
+  const { token, user } = useAuth();
   const [selectedPipeline, setSelectedPipeline] = useState("codigo-secuencial");
   const [pipelineDropdownOpen, setPipelineDropdownOpen] = useState(false);
   const pipelineDropdownRef = useRef(null);
@@ -164,7 +166,10 @@ export default function Chat() {
         if (data.pipelineRunning) {
           // El backend cree que hay un pipeline corriendo pero el frontend acaba de montar
           // → el usuario hizo refresh durante una ejecución. Resetear el lock.
-          fetch("/api/pipeline/reset-lock", { method: "POST" })
+          fetch("/api/pipeline/reset-lock", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          })
             .then(() => console.log("[chat] Pipeline lock reseteado tras refresh"))
             .catch(() => {});
         }
@@ -300,6 +305,10 @@ export default function Chat() {
   }
 
   async function runPipeline(userGoal, projName, fromStep = 0, arqModel = null, pipelineType = null) {
+    if (user?.role !== "admin") {
+      pushInfo("Solo un administrador puede ejecutar pipelines que escriben archivos.");
+      return;
+    }
     setRunning(true);
     setPaused(false);
     lastCompletedStep.current = fromStep - 1;
@@ -330,14 +339,19 @@ export default function Chat() {
 
       const res = await fetch("/api/pipeline/run-stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ goal: userGoal, projectName: projName, fromStep, arqModel: resolvedArqModel, pipelineType: resolvedPipeline }),
         signal: abort.signal,
       });
 
       if (res.status === 409) {
         // Lock activo — resetear y mostrar mensaje claro para que el usuario reintente
-        try { await fetch("/api/pipeline/reset-lock", { method: "POST" }); } catch {}
+        try {
+          await fetch("/api/pipeline/reset-lock", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        } catch {}
         pushInfo("⚠ Pipeline desbloqueado. Vuelve a enviar tu mensaje.");
         setRunning(false);
         setPhase("idle");
@@ -425,6 +439,10 @@ export default function Chat() {
 
   async function runExecutor(userGoal, projName) {
     const EXEC_COLOR = "#f97316";
+    if (user?.role !== "admin") {
+      pushInfo("Solo un administrador puede preparar comandos de ejecución.");
+      return;
+    }
     setRunning(true);
 
     pushAgent("⚙ Ejecutador", "llama3.1", EXEC_COLOR);
@@ -435,10 +453,14 @@ export default function Chat() {
 
       const res = await fetch("/api/executor/run-stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ goal: userGoal, projectName: projName }),
         signal: abort.signal,
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Error ${res.status}`);
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -498,6 +520,10 @@ export default function Chat() {
 
   async function handleExecConfirm(msg) {
     const EXEC_COLOR = "#f97316";
+    if (user?.role !== "admin") {
+      pushInfo("Solo un administrador puede ejecutar comandos.");
+      return;
+    }
     setMessages((m) => m.map((m2) => m2.id === msg.id ? { ...m2, resolved: true } : m2));
 
     pushAgent("⚙ Ejecutador · ejecutando", "shell", EXEC_COLOR);
@@ -505,10 +531,12 @@ export default function Chat() {
     try {
       const r = await fetch("/api/executor/exec", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ commands: msg.commands, projectName: msg.projectName }),
       });
-      const { results } = await r.json();
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "No se pudieron ejecutar los comandos");
+      const { results } = data;
       const output = results.map((res) => {
         if (res.ok) {
           const successMessage = `✓ \`${res.cmd}\``;

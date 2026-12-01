@@ -7,11 +7,12 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { EventEmitter } from "events";
+import { OLLAMA_BASE_URL } from "./config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VAULT_ROOT = path.resolve(__dirname, "../../");
 const BLACKBOARD = path.join(VAULT_ROOT, "01_Blackboard/Current_Task.md");
-const OLLAMA_URL = "http://localhost:11434/api/chat";
+const OLLAMA_URL = `${OLLAMA_BASE_URL}/api/chat`;
 
 // Pipeline de roles en orden SDLC
 const PIPELINE = [

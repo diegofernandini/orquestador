@@ -17,8 +17,8 @@
 
 ### 🔌 Model Context Protocol (MCP) Server
 * **Dual Transport**:
-  * **Streamable HTTP**: Remote agents connect to `http://localhost:3001/mcp`.
-  * **stdio Transport**: Local integration via [`project/backend/mcpStdio.js`](file:///Users/diegofernandiini/Documents/Orquestador%20test/project/backend/mcpStdio.js) for Cursor or Claude Desktop.
+  * **Streamable HTTP**: Local agents connect to `http://127.0.0.1:3001/mcp`.
+  * **stdio Transport**: Local integration via [`project/backend/mcpStdio.js`](./project/backend/mcpStdio.js) for Cursor or Claude Desktop.
 * **Core Tools Exposed**:
   * `run_pipeline`: Run software or design pipelines ephemerally (`persist: false`) returning generated code directly to the calling agent.
   * `get_pipeline_state`: Inspect active pipeline progress and lock states.
@@ -79,24 +79,43 @@ ollama pull gemma3:12b
 
 ---
 
-### 2. Launching Backend & Web UI
+### 2. Configure and launch backend & web UI
 
-#### Step A: Start Backend API & MCP Server
+Copy `project/backend/.env.sample` to `project/backend/.env` and set a private
+`JWT_SECRET` of at least 32 random characters. The backend defaults to `127.0.0.1:3001` and Ollama at
+`http://localhost:11434`; MCP integrations are optional. Local `.env` files
+are ignored by Git.
+There are no default accounts: create the first administrator from the login
+screen on first launch. Administrator passwords must be at least 12 characters.
+The API binds only to loopback, allows the local frontend origins, and requires
+administrator authentication for command execution, pipeline writes, and app
+runner actions.
+
+Install dependencies from the corresponding project folders:
 ```bash
-cd project/backend
+cd project\backend
 npm install
-npm start
 ```
-* Backend API: `http://localhost:3001`
-* Inbound MCP Endpoint: `http://localhost:3001/mcp`
 
-#### Step B: Start Web Dashboard
 ```bash
-cd project/frontend
+cd project\frontend
 npm install
+```
+
+Start the backend and frontend in separate terminals:
+```bash
+cd project\backend
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
+
+```bash
+cd project\frontend
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to the backend at
+`http://127.0.0.1:3001`. To customize frontend settings, copy
+`project/frontend/.env.example` to `project/frontend/.env.local`.
 
 ---
 
@@ -110,7 +129,7 @@ To connect an external agent like Cursor or Claude Desktop to Orquestador, add t
     "orquestador": {
       "command": "node",
       "args": [
-        "/absolute/path/to/Orquestador test/project/backend/mcpStdio.js"
+        "<repository-path>/project/backend/mcpStdio.js"
       ]
     }
   }
@@ -125,13 +144,13 @@ Once connected, external agents can invoke `run_pipeline`, query agent rules via
 
 ### Backend Unit & Integration Tests
 ```bash
-cd project/backend
+cd project\backend
 npm test
 ```
 
 ### Frontend Tests
 ```bash
-cd project/frontend
+cd project\frontend
 npm run test:run
 ```
 
@@ -139,7 +158,7 @@ npm run test:run
 
 ## 🛠️ Configuration & Rules
 
-Each agent's behavior and personality are defined in markdown rule files located in [`02_Agent_Memory/`](file:///Users/diegofernandiini/Documents/Orquestador%20test/02_Agent_Memory):
+Each agent's behavior and personality are defined in markdown rule files located in [`02_Agent_Memory/`](./02_Agent_Memory/):
 * `OrquestadorRules.md`: Guidelines for requirement decomposition.
 * `ArquitecturaRules.md`: Directives for software design patterns.
 * `ImplementacionRules.md`: Instructions for clean code formatting with `### FILE:` headers.
@@ -150,4 +169,4 @@ Each agent's behavior and personality are defined in markdown rule files located
 
 ## 📜 License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+This repository currently has no declared license. Do not assume it is MIT-licensed.
